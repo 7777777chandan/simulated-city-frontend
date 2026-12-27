@@ -159,6 +159,7 @@ export function CityMap({
   highlightedActions = {},
   selectedDistrictId,
   onSelectDistrict,
+  viewMode = "model",
 }) {
   const avgTraffic =
     districts.length > 0
@@ -237,7 +238,15 @@ export function CityMap({
             const pos = DISTRICT_POSITIONS[d.id];
             if (!pos) return null;
 
-            const trafficLevel = getLevelInfo(d.traffic);
+            const viewMetric =
+              viewMode === "traffic"
+                ? d.traffic
+                : viewMode === "power"
+                ? d.power
+                : viewMode === "pollution"
+                ? d.pollution
+                : d.traffic;
+            const trafficLevel = getLevelInfo(viewMetric);
             const pollutionLevel = getLevelInfo(d.pollution);
             const isJam = d.activeEvent?.type === "TRAFFIC_JAM";
             const actionType = highlightedActions[d.id];

@@ -3,18 +3,20 @@
 This document is an honest record of how AI tools were used while building **CityPulse**.
 
 ## Tools & Models Used
-- **Prompt Drafting:** The project prompt and requirements checklist were drafted with **Claude**.
-- **Coding, Testing & Verification Assistant:** **Antigravity** (powered by **Gemini**) was used to:
+- **Prompt Drafting:** The project requirements and redesign specifications were drafted with **Claude**.
+- **Coding, 3D Modelling & Verification Assistant:** **Antigravity** (powered by **Gemini**) was used to:
   - Read and verify `README.md` and `server/index.js` as the API source of truth.
-  - Scaffold the `client/` React + Vite + Tailwind CSS application.
-  - Write the API client (`client/src/api/cityApi.js`), custom polling/events/history hooks, isometric SVG map, Motion animations, Recharts history chart, and UI components.
+  - Scaffold and later redesign the `client/` React + Vite + Tailwind CSS application into a daylight architect's scale model.
+  - Build the procedural low-poly 3D city (`three`, `@react-three/fiber`, `@react-three/drei`) with merged static geometries, instanced vehicles and pedestrians, shared materials, camera fly-to, shading view modes, and WebGL fallback.
+  - Implement hover/tap 3D value tooltips, alert/log camera fly-to, `Past` history replay slider, and server-accurate pre-action explanations.
   - Write `README.md`, `AI_USE.md`, and `EXPLAIN.md`.
 - **Connectors & Tools Used:**
-  - **GitHub plugin (`github`):** Cloned the starter and target repositories, committed, and pushed to `main`.
-  - **Vercel MCP (`vercel-plugin`):** Linked the GitHub repository to Vercel (`citypulse`), configured `VITE_API_URL`, and triggered the production deployment.
-  - **Image Generation (`generate_image`):** Created the Phase 1 visual design preview before coding.
-  - **Browser Subagent (`browser`):** Ran live end-to-end tests against both the local dev environment and the live Vercel + Render deployment, including chaos mode, server stop/restart, keyboard navigation, and screenshot capture.
+  - **GitHub plugin (`github`):** Cloned the starter and target repositories, committed, and pushed.
+  - **Vercel MCP (`vercel-plugin`):** Linked the GitHub repository to Vercel (`citypulse`), configured `VITE_API_URL`, and deployed production.
+  - **Browser Subagent (`browser`):** Tested the live application across `1440×900` desktop and `390×844` mobile viewports, verified 3D rendering, actions, alert/log fly-to, `Past` history replay, and captured screenshots.
+
+## 3D Assets
+- All 3D geometry (terrain, soil edges, river, bridges, buildings, vehicles, trees, wind turbines, cranes, clouds, riverboat) is procedurally generated in code using `three` primitives, extruded bevelled shapes, and `BufferGeometryUtils.mergeGeometries`. No external paid or copyrighted 3D models were used.
 
 ## Human Oversight
-- The project was built in phases (Plan -> Core -> Map & Bonus -> Testing & Docs -> Deployment), with visual review and approval between each phase.
-- `server/` was never modified.
+- Built and reviewed in phases, with `server/` kept completely unmodified.

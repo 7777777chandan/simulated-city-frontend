@@ -1,27 +1,28 @@
 import { AlertTriangle, Bus, Loader2, Power, Trees, ZapOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import { formatDuration, getLevelInfo } from "../utils/levels";
+import { formatDuration, getActionExplanation, getLevelInfo } from "../utils/levels";
 
 export function DistrictCard({
   district,
   isHighlighted,
   isConnectionLost,
+  isReplaying = false,
   pendingAction,
   onAction,
   onSelect,
 }) {
   const [now, setNow] = useState(() => Date.now());
+  const [previewAction, setPreviewAction] = useState(null);
 
   useEffect(() => {
     if (!district.activeEvent) return undefined;
-    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [district.activeEvent]);
 
   const { id, name, traffic, power, pollution, powerOn, activeEvent } = district;
   const isBusy = Boolean(pendingAction);
-  const actionsDisabled = isBusy || isConnectionLost;
+  const actionsDisabled = isBusy || isConnectionLost || isReplaying;
 
   const metrics = [
     { key: "traffic", label: "Traffic", value: traffic },
@@ -69,11 +70,12 @@ export function DistrictCard({
         </button>
       </div>
 
-      {/* Active Event Notice */}
+      {/* Clickable Active Event Notice (flies 3D camera to this district) */}
       {activeEvent && (
-        <div
-          role="status"
-          className="control-radius flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold border"
+        <button
+          type="button"
+          onClick={() => onSelect(id)}
+          className="control-radius w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold border text-left cursor-pointer hover:opacity-90 transition-opacity"
           style={
             isJam
               ? {
@@ -93,7 +95,7 @@ export function DistrictCard({
             {isJam ? "Traffic jam" : "Power outage"}
           </span>
           <span className="tabular-nums">{formatDuration(activeEvent.startedAt, now)}</span>
-        </div>
+        </button>
       )}
 
       {/* Metrics */}
@@ -125,12 +127,18 @@ export function DistrictCard({
         })}
       </div>
 
-      {/* Actions — one deep blue (#1D4ED8) for actions */}
-      <div className="space-y-1.5 pt-1 border-t border-[#E2E8F0]">
-        <div className="grid grid-cols-3 gap-2 pt-2">
+      {/* Actions + pre-action server explanation */}
+      <div className="space-y-2 pt-1 border-t border-[#E2E8F0]">
+        <div
+          className="grid grid-cols-3 gap-2 pt-2"
+          onMouseLeave={() => setPreviewAction(null)}
+        >
           <button
             type="button"
             disabled={actionsDisabled}
+            onMouseEnter={() => setPreviewAction("add_bus")}
+            onFocus={() => setPreviewAction("add_bus")}
+            onBlur={() => setPreviewAction(null)}
             onClick={() => onAction(id, "add_bus")}
             className="control-radius flex flex-col items-center justify-center gap-1 px-1.5 py-2 text-xs font-semibold bg-[#1D4ED8] hover:bg-[#1E40AF] active:bg-[#1E3A8A] text-white disabled:bg-[#94A3B8] disabled:text-[#F8FAFC] disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
@@ -145,7 +153,9 @@ export function DistrictCard({
           <button
             type="button"
             disabled={actionsDisabled || !powerOn}
-            title={!powerOn ? `Disabled: ${name} has no power` : "Reduce pollution by 15"}
+            onMouseEnter={() => setPreviewAction("plant_trees")}
+            onFocus={() => setPreviewAction("plant_trees")}
+            onBlur={() => setPreviewAction(null)}
             onClick={() => onAction(id, "plant_trees")}
             className="control-radius flex flex-col items-center justify-center gap-1 px-1.5 py-2 text-xs font-semibold bg-white hover:bg-[#EFF6FF] active:bg-[#DBEAFE] text-[#1D4ED8] border border-[#1D4ED8] disabled:border-[#CBD5E1] disabled:bg-[#F1F5F9] disabled:text-[#64748B] disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
@@ -160,6 +170,9 @@ export function DistrictCard({
           <button
             type="button"
             disabled={actionsDisabled}
+            onMouseEnter={() => setPreviewAction("toggle_power")}
+            onFocus={() => setPreviewAction("toggle_power")}
+            onBlur={() => setPreviewAction(null)}
             onClick={() => onAction(id, "toggle_power")}
             className="control-radius flex flex-col items-center justify-center gap-1 px-1.5 py-2 text-xs font-semibold bg-white hover:bg-[#EFF6FF] active:bg-[#DBEAFE] text-[#1D4ED8] border border-[#1D4ED8] disabled:border-[#CBD5E1] disabled:bg-[#F1F5F9] disabled:text-[#64748B] disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
@@ -172,11 +185,15 @@ export function DistrictCard({
           </button>
         </div>
 
-        {!powerOn && (
-          <p className="text-xs text-[#334155]">
-            Plant trees disabled: district has no power.
-          </p>
-        )}
+        <p className="text-xs text-[#334155] min-h-[2rem] leading-snug">
+          {isReplaying
+            ? "Actions disabled while viewing Past history."
+            : previewAction
+            ? getActionExplanation(previewAction, powerOn)
+            : !powerOn
+            ? "Plant trees disabled: district has no power. Hover or focus an action to preview its effect."
+            : "Hover or focus an action to see what it does before clicking."}
+        </p>
       </div>
     </article>
   );

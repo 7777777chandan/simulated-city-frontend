@@ -74,3 +74,36 @@ export function formatTime(ts) {
     second: "2-digit",
   });
 }
+
+/**
+ * Identifies a district id from an event log message or alert text.
+ */
+export function extractDistrictIdFromText(text) {
+  if (!text) return null;
+  const lower = text.toLowerCase();
+  if (lower.includes("residential")) return "residential";
+  if (lower.includes("commercial")) return "commercial";
+  if (lower.includes("industrial")) return "industrial";
+  if (lower.includes("green zone") || lower.includes("green")) return "green";
+  return null;
+}
+
+/**
+ * Exact action descriptions derived strictly from server/index.js (lines 146–181).
+ */
+export function getActionExplanation(action, powerOn) {
+  switch (action) {
+    case "add_bus":
+      return "Add bus: Traffic −20 (wears off over time). Clears an active traffic jam.";
+    case "plant_trees":
+      return powerOn
+        ? "Plant trees: Pollution −15 (wears off over time). Requires power."
+        : "Plant trees: Not allowed when power is off (server returns 400).";
+    case "toggle_power":
+      return powerOn
+        ? "Power off: Sets power to 0; pollution drifts toward half its base level."
+        : "Power on: Restores power (climbs back over time) and clears an active power outage.";
+    default:
+      return "";
+  }
+}

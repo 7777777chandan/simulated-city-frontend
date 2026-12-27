@@ -14,6 +14,7 @@ export function ResidentialDistrict({
   position = [-3.9, 0.1, -4.9],
   power = 55,
   powerOn = true,
+  isEvening = false,
   onSelect,
 }) {
   const litShare = powerOn ? Math.max(0.2, power / 100) : 0;
@@ -143,7 +144,7 @@ export function ResidentialDistrict({
                 <meshStandardMaterial
                   color={isLit ? PALETTE.windowLitWarm : PALETTE.windowUnlit}
                   emissive={isLit ? "#F59E0B" : "#000000"}
-                  emissiveIntensity={isLit ? 0.6 : 0}
+                  emissiveIntensity={isLit ? (isEvening ? 1.05 : 0.45) : 0}
                 />
               </mesh>
             ))}
@@ -201,7 +202,7 @@ export function ResidentialDistrict({
                   <meshStandardMaterial
                     color={lit ? PALETTE.windowLitWarm : PALETTE.windowUnlit}
                     emissive={lit ? "#F59E0B" : "#000000"}
-                    emissiveIntensity={lit ? 0.55 : 0}
+                    emissiveIntensity={lit ? (isEvening ? 1.0 : 0.45) : 0}
                   />
                 </mesh>
               );
@@ -248,7 +249,7 @@ export function ResidentialDistrict({
             <meshStandardMaterial
               color={powerOn && litShare > 0.25 ? PALETTE.windowLitWarm : PALETTE.windowUnlit}
               emissive={powerOn && litShare > 0.25 ? "#F59E0B" : "#000000"}
-              emissiveIntensity={0.45}
+              emissiveIntensity={powerOn && litShare > 0.25 ? (isEvening ? 0.95 : 0.4) : 0}
             />
           </mesh>
         ))}

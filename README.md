@@ -1,6 +1,6 @@
 # CityPulse — Living City Dashboard
 
-**CityPulse** is a real-time simulated city monitoring and management dashboard ("a living city at night") built with React, Vite, Tailwind CSS, Motion (`framer-motion`), Recharts, Lucide icons, and Sonner.
+**CityPulse** is a real-time simulated city monitoring and management dashboard styled as a daylight architect's miniature scale model, built with React, Vite, Tailwind CSS, Three.js (`three`, `@react-three/fiber`, `@react-three/drei`), Recharts, Lucide icons, and Sonner.
 
 > **Live Demo:** [citypulse-delta-beryl.vercel.app](https://citypulse-delta-beryl.vercel.app)  
 > **Backend API:** [citypulse-api-5l8g.onrender.com/api/city](https://citypulse-api-5l8g.onrender.com/api/city)  
@@ -10,33 +10,41 @@
 
 ## Features
 
-### Core Monitoring & Control
-- **Non-overlapping 2s Polling:** Polls `/api/city` every 2 seconds with `AbortController` timeouts and zero overlapping requests.
-- **City Happiness & Averages:** Animated Happiness Ring (`0–100`), `Avg Traffic`, `Avg Power`, and `Avg Pollution` with color-coded levels (`0–39` green `#34D399`, `40–69` yellow `#FBBF24`, `70–100` red `#F87171`) and tabular numbers.
-- **District Management:** Four districts (`Residential`, `Commercial`, `Industrial`, `Green Zone`), each with `Add Bus`, `Plant Trees`, and `Power Off / Restore` actions, loading spinners, exact server toast messages, and a 1.5s highlight glow on success.
-- **Power-Off & Active Events:** Districts with `powerOn: false` turn dark/desaturated, show a `Power off` badge, and disable `Plant Trees` with a clear explanation. Active `TRAFFIC_JAM` and `POWER_OUTAGE` events display a live duration timer from `startedAt` and trigger a one-time alert toast.
-- **Incremental Event Log:** Polls `/api/events?since=<timestamp>`, displays newest-first entries styled by `ACTION`, `EVENT`, and `RESOLVED`, and deduplicates safely across server restarts.
-- **Resilience:** Shows a loading skeleton (and `"Waking up the city, this can take about a minute"` on slow cold starts), tolerates single chaos-mode `500` errors without flickering, and displays a `"Connection lost"` banner while preserving last known data and retrying automatically.
+### 3D Miniature City (`three` + `@react-three/fiber` + `@react-three/drei`)
+- **Raised Island & World:** Visible layered soil cutaway edges, carved winding teal river, 3 bridges, main road loop, lane markings, zebra crossings, pavements, traffic lights, and street lamps.
+- **4 Distinct Hand-Crafted Districts:**
+  - **Residential:** Varied houses with terracotta/coral/mustard/slate roofs, chimneys, windows, doors, gardens, apartment blocks, school, playground, fences, and parked bikes.
+  - **Commercial:** Stepped towers with window grids, rooftop units, shops with awnings and signs, market stalls, cafés with umbrellas, and a clock tower.
+  - **Industrial:** Sawtooth-roof factories, striped chimneys with animated smoke, storage tanks, pipes, rotating crane, containers, warehouse, delivery truck, substation, and power lines.
+  - **Green Zone:** Mixed pine and broadleaf trees, pond with animated fountain, paths, benches, flower beds, gazebo, and spinning wind turbines.
+- **Live Telemetry & Life:** Instanced cars, taxis, and trucks scale with traffic and queue at jams; lit windows & lamps scale with power (with a visual-only **Evening view** toggle); smoke, haze, and foliage dullness reflect pollution; power-off desaturates the district and stops machines; outages briefly flicker before going dark.
+- **Server-Confirmed Action Animations:** `Add bus` sends a blue bus along the loop while cars thin out; `Plant trees` sprouts saplings from the ground; `Toggle power` updates lighting.
+- **Interactive Camera & Views:**
+  - Hover or tap any 3D district to read its name and three values (`Traffic`, `Power`, `Pollution`).
+  - Switch between **Model**, **Traffic**, **Power**, and **Pollution** shading views with a colour legend (`0–39` green, `40–69` amber, `70–100` red).
+  - Click any district, active alert, or Event Log entry to fly the camera to that district and open its non-blocking inspector panel (`Whole city`, `Reset view`, and `Escape` return).
+  - Lazy-loaded 3D bundle, instanced meshes, shared materials, capped DPR, tab-visibility pause, `High`/`Low` detail toggle (with automatic FPS-drop step-down), `prefers-reduced-motion` support, and automatic 2D SVG fallback if WebGL is unavailable.
 
-### Interactive Map & Bonus Features
-- **Isometric SVG City Map (`Live City Grid`):** Houses, commercial towers, factories, and a park connected by roads with live traffic cars, power-scaled lit windows, pollution haze, jam/outage cues, and 1.5s action animations (respecting `prefers-reduced-motion`).
-- **Happiness & Pollution Trend Chart:** Recharts area chart powered by `/api/city/history?limit=100`.
-- **Happiness Score Breakdown:** Live math breakdown (`100 - avg(traffic, pollution) - 10×powerOff - 5×activeEvents`).
-- **Filter & Sort Controls:** Filter by `All`, `Active Events`, `Power Off`, or `High Stress`; sort by `Default Order`, `Highest Traffic`, `Highest Pollution`, or `Lowest Power`.
-- **District Detail Modal:** Click any district on the map or card to inspect full metrics and recent activity (closes with `Escape`).
+### Core Monitoring, Replay & Resilience
+- **Non-overlapping 2s Polling:** Polls `/api/city` every 2 seconds with `AbortController` timeouts.
+- **City Summary & Breakdown:** Happiness ring (`0–100`), `Avg traffic`, `Avg power`, `Avg pollution`, and exact score breakdown (`100 - avg(traffic, pollution) - 10×powerOff - 5×activeEvents`).
+- **Pre-Action Explanations:** Hovering, focusing, or inspecting an action explains its exact effect from `server/index.js` before you click.
+- **History Trend & Past Replay:** Recharts line chart powered by `/api/city/history?limit=100`, with a **History replay slider** clearly labelled **Past**, a **Back to live** button, and disabled actions during replay.
+- **Incremental Event Log:** Polls `/api/events?since=<timestamp>`, displays newest-first entries styled by `Action`, `Event`, and `Resolved`, deduplicates safely across server restarts, and lets you click entries to focus the 3D camera.
+- **Resilience:** Loading skeleton (and `"Waking up the city, this can take about a minute"` on cold starts), chaos-mode tolerance, and a `"Connection lost"` banner preserving last known data while retrying automatically.
 
 ---
 
 ## Screenshots
 
-### Desktop Dashboard
+### Desktop 3D Scale Model (`1440×900`)
 ![CityPulse Desktop Dashboard](docs/screenshots/desktop-dashboard.png)
 
-### Connection Lost Banner (Preserved Data & Disabled Actions)
-![Connection Lost State](docs/screenshots/connection-lost.png)
-
-### Mobile View (360px, Zero Horizontal Scroll)
+### Mobile View (`390×844`)
 ![CityPulse Mobile View](docs/screenshots/mobile-view.png)
+
+### Connection Lost State
+![Connection Lost State](docs/screenshots/connection-lost.png)
 
 ---
 
@@ -56,8 +64,7 @@ cd server
 npm install
 npm start
 ```
-The API runs at `http://localhost:4000`.  
-To test random `500` error resilience (chaos mode), run `npm run start:chaos` instead.
+The API runs at `http://localhost:4000`. To test random `500` error resilience (chaos mode), run `npm run start:chaos`.
 
 ### 3. Start the frontend client (Terminal 2)
 ```bash
@@ -85,5 +92,3 @@ Open the local URL printed by Vite (usually `http://localhost:5173`).
 2. Set **Root Directory** to `client` and **Framework Preset** to `Vite`.
 3. Add environment variable `VITE_API_URL` = your Render URL **without** a trailing slash.
 4. Click **Deploy**.
-
-> **Note:** Render's free tier sleeps when idle, restarts the simulated city on wake-up, and is shared by all visitors.
