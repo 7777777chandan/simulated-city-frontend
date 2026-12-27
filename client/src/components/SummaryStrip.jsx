@@ -124,7 +124,7 @@ export function SummaryStrip({
         {/* District Selector Strip */}
         <div
           aria-label="District quick selector"
-          className="flex flex-wrap items-center gap-1.5"
+          className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5"
         >
           {districts.map((d) => {
             const worst = Math.max(d.traffic, d.pollution);

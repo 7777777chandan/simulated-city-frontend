@@ -113,12 +113,14 @@ function LabelProjector({ getLabelEl }) {
         continue;
       }
 
-      const rawX = (tmp.current.x * 0.5 + 0.5) * size.width;
-      const rawY = (-tmp.current.y * 0.5 + 0.5) * size.height;
+      const boxW = el.parentElement?.clientWidth || size.width;
+      const boxH = el.parentElement?.clientHeight || size.height;
+      const rawX = (tmp.current.x * 0.5 + 0.5) * boxW;
+      const rawY = (-tmp.current.y * 0.5 + 0.5) * boxH;
       const w = el.offsetWidth || 132;
       const h = el.offsetHeight || 36;
-      const x = Math.max(w / 2 + 8, Math.min(size.width - w / 2 - 8, rawX));
-      const y = Math.max(h / 2 + 8, Math.min(size.height - h / 2 - 8, rawY));
+      const x = Math.max(w / 2 + 8, Math.min(boxW - w / 2 - 8, rawX));
+      const y = Math.max(h / 2 + 8, Math.min(boxH - h / 2 - 8, rawY));
 
       boxes.push({ id, el, x, y, w, h });
     }
@@ -133,12 +135,13 @@ function LabelProjector({ getLabelEl }) {
           const overlapY = (a.h + b.h) / 2 + 6 - Math.abs(a.y - b.y);
           if (overlapX > 0 && overlapY > 0) {
             const pushY = overlapY / 2 + 1;
+            const maxH = a.el.parentElement?.clientHeight || size.height;
             if (a.y <= b.y) {
               a.y = Math.max(a.h / 2 + 8, a.y - pushY);
-              b.y = Math.min(size.height - b.h / 2 - 8, b.y + pushY);
+              b.y = Math.min(maxH - b.h / 2 - 8, b.y + pushY);
             } else {
               b.y = Math.max(b.h / 2 + 8, b.y - pushY);
-              a.y = Math.min(size.height - a.h / 2 - 8, a.y + pushY);
+              a.y = Math.min(maxH - a.h / 2 - 8, a.y + pushY);
             }
           }
         }

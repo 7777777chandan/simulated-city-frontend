@@ -89,11 +89,10 @@ export function getCityStatusLine(districts = []) {
     return { text: "All 4 districts steady", tone: "good" };
   }
 
-  const names = needingAttention.map((d) => d.name).join(", ");
   return {
     text: `${needingAttention.length} ${
       needingAttention.length === 1 ? "district needs" : "districts need"
-    } attention (${names})`,
+    } attention`,
     tone: needingAttention.some((d) => !d.powerOn || d.activeEvent) ? "high" : "medium",
   };
 }

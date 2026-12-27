@@ -145,7 +145,7 @@ export function City3DWrapper({
             City scale model
           </h2>
           {!isPresentation && (
-            <p className="text-xs text-[#475569]">
+            <p className="hidden sm:block text-xs text-[#475569]">
               Hover or tap a district for values, drag to rotate, scroll or pinch to zoom
             </p>
           )}
@@ -345,7 +345,7 @@ export function City3DWrapper({
                   else delete labelRefs.current[d.id];
                 }}
                 style={{ opacity: 0, position: "absolute", top: 0, left: 0 }}
-                className="flex flex-col items-center gap-1 select-none"
+                className="w-max flex flex-col items-center gap-1 select-none"
               >
                 <div className="flex items-center gap-1 px-1.5 sm:px-2 py-0.5 bg-white/95 border border-[#CBD5E1] rounded text-[10px] sm:text-xs font-semibold text-[#0F172A] shadow-sm whitespace-nowrap">
                   <span
@@ -415,7 +415,7 @@ export function City3DWrapper({
         {!isPresentation && (
           <div
             aria-label="City mini map"
-            className="hidden sm:block absolute bottom-2.5 right-2.5 z-10 bg-white/95 border border-[#CBD5E1] control-radius p-1.5 shadow-sm"
+            className="hidden sm:block absolute bottom-2.5 left-2.5 z-10 bg-white/95 border border-[#CBD5E1] control-radius p-1.5 shadow-sm"
           >
             <svg viewBox="0 0 96 90" className="w-20 h-[74px] block">
               <line x1="4" y1="45" x2="92" y2="45" stroke="#2A9D8F" strokeWidth="4" />

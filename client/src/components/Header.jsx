@@ -28,12 +28,12 @@ export function Header({
   const statusLine = getCityStatusLine(districts);
 
   return (
-    <header className="panel px-3.5 py-2.5 sm:px-5 flex flex-wrap items-center justify-between gap-2.5">
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
-        <h1 className="text-lg font-semibold text-[#0F172A]">CityPulse</h1>
+    <header className="panel px-3.5 py-2.5 sm:px-4 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 min-w-0">
+        <h1 className="text-base sm:text-lg font-semibold text-[#0F172A]">CityPulse</h1>
 
         <span
-          className="text-xs sm:text-sm font-semibold"
+          className="text-xs font-semibold truncate max-w-[340px]"
           style={{
             color:
               statusLine.tone === "high"
@@ -48,10 +48,10 @@ export function Header({
           {statusLine.text}
         </span>
 
-        <p className="text-xs text-[#475569] tabular-nums">
+        <p className="text-xs text-[#475569] tabular-nums shrink-0">
           {lastUpdated
             ? `Updated ${formatTime(lastUpdated)}${responseTimeMs ? ` (${responseTimeMs} ms)` : ""}`
-            : "Connecting to server"}
+            : "Connecting"}
         </p>
 
         {activeEventsCount > 0 && (
@@ -59,14 +59,14 @@ export function Header({
             type="button"
             onClick={() => firstAlertDistrictId && onFocusDistrict?.(firstAlertDistrictId)}
             title="Jump camera to active alert district"
-            className="text-xs font-semibold text-[#92400E] hover:underline cursor-pointer"
+            className="text-xs font-semibold text-[#92400E] hover:underline shrink-0 cursor-pointer"
           >
-            {activeEventsCount} active {activeEventsCount === 1 ? "alert" : "alerts"}
+            {activeEventsCount} {activeEventsCount === 1 ? "alert" : "alerts"}
           </button>
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
         {isReplaying && (
           <button
             type="button"

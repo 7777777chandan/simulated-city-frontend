@@ -290,10 +290,13 @@ export default function App() {
         prefs.isEvening ? "bg-[#CFD9E6] text-[#0F172A]" : "bg-[#EEF2F6] text-[#0F172A]",
       ].join(" ")}
     >
-      {/* Keep toasts cleanly below top bar on desktop and away from controls */}
+      {/* Keep toasts cleanly stacked and never covering controls or MobileBottomNav */}
       <Toaster
         position="bottom-right"
-        offset="20px"
+        offset={20}
+        mobileOffset={{ bottom: 64, right: 12, left: 12 }}
+        visibleToasts={2}
+        duration={3000}
         theme="light"
         richColors
         closeButton
@@ -367,26 +370,28 @@ export default function App() {
         {isInitialLoading ? (
           <LoadingSkeleton isWakingUp={isWakingUp} />
         ) : (
-          <div className={isCompact ? "space-y-3" : "space-y-4"}>
-            {/* Top Happiness & Averages + District Selector Strip */}
+          <div className={`flex flex-col ${isCompact ? "gap-3" : "gap-4"}`}>
+            {/* Top Happiness & Averages + District Selector Strip (2nd on phones so City is first) */}
             {!isPresentation && (
-              <SectionErrorBoundary title="City summary unavailable">
-                <SummaryStrip
-                  summary={city?.summary}
-                  districts={districts}
-                  selectedDistrictId={selectedDistrictId}
-                  onSelectDistrict={setSelectedDistrictId}
-                  replayedPoint={replayedReading}
-                  onBackToLive={() => setReplayIndex(null)}
-                />
-              </SectionErrorBoundary>
+              <div className={mobileTab === "city" ? "order-2 md:order-1" : "hidden md:block md:order-1"}>
+                <SectionErrorBoundary title="City summary unavailable">
+                  <SummaryStrip
+                    summary={city?.summary}
+                    districts={districts}
+                    selectedDistrictId={selectedDistrictId}
+                    onSelectDistrict={setSelectedDistrictId}
+                    replayedPoint={replayedReading}
+                    onBackToLive={() => setReplayIndex(null)}
+                  />
+                </SectionErrorBoundary>
+              </div>
             )}
 
-            {/* Center Control Room: 3D City + Selected District Inspector */}
+            {/* Center Control Room: 3D City + Selected District Inspector (First on phones!) */}
             <div
               className={[
-                "grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch",
-                mobileTab === "city" ? "block" : "hidden md:grid",
+                "order-1 md:order-2 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch",
+                mobileTab === "city" ? "grid" : "hidden md:grid",
               ].join(" ")}
             >
               <div className={`${mapColClass} flex flex-col`}>
@@ -432,7 +437,7 @@ export default function App() {
             </div>
 
             {!isPresentation && (
-              <>
+              <div className={`order-3 ${isCompact ? "space-y-3" : "space-y-4"}`}>
                 {/* Collapsible Event Log */}
                 <div className={mobileTab === "log" ? "block" : "hidden md:block"}>
                   <EventLog
@@ -515,7 +520,7 @@ export default function App() {
                     onSelectDistrict={handleFocusDistrict}
                   />
                 </div>
-              </>
+              </div>
             )}
           </div>
         )}
