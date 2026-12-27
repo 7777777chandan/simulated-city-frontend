@@ -1,17 +1,45 @@
 @import "tailwindcss";
 
+:root {
+  --bg-table: #eef2f6;
+  --bg-panel: #ffffff;
+  --bg-subtle: #f8fafc;
+  --border-panel: #d0d8e2;
+  --border-control: #cbd5e1;
+  --ink-primary: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #475569;
+  --action-blue: #1d4ed8;
+  --action-blue-hover: #1e40af;
+  --action-blue-active: #1e3a8a;
+
+  --radius-control: 6px;
+  --radius-panel: 12px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+}
+
 @layer base {
   html,
   body {
-    background-color: #070b1a;
-    color: #f1f5f9;
-    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-table);
+    color: var(--ink-primary);
+    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
     overflow-x: hidden;
   }
 
-  .font-mono-num {
-    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
-    font-variant-numeric: tabular-nums;
+  button:focus-visible,
+  select:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--action-blue);
+    outline-offset: 2px;
   }
 }
 
@@ -19,38 +47,12 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Slow ambient aurora backdrop */
-@keyframes auroraFloat {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    opacity: 0.45;
-  }
-  50% {
-    transform: translate3d(3%, -2%, 0) scale(1.06);
-    opacity: 0.65;
-  }
+.panel {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-panel);
+  border-radius: var(--radius-panel);
 }
 
-.aurora-blob {
-  animation: auroraFloat 18s ease-in-out infinite;
-}
-
-.aurora-blob-delayed {
-  animation: auroraFloat 24s ease-in-out infinite reverse;
-}
-
-/* Frosted glass card */
-.glass-panel {
-  background: linear-gradient(180deg, rgba(17, 25, 48, 0.78) 0%, rgba(11, 17, 36, 0.82) 100%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  box-shadow: 0 12px 40px -12px rgba(2, 6, 23, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .aurora-blob,
-  .aurora-blob-delayed {
-    animation: none !important;
-  }
+.control-radius {
+  border-radius: var(--radius-control);
 }

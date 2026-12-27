@@ -1,50 +1,62 @@
 /**
- * Level color mapping:
- * 0–39: Low (#34D399)
- * 40–69: Medium (#FBBF24)
- * 70–100: High (#F87171)
+ * Level colour mapping (daylight palette, dark readable text on white):
+ * 0–39: Low (green)
+ * 40–69: Medium (amber)
+ * 70–100: High (red)
  */
 export function getLevelInfo(value) {
   const n = Math.round(Number(value) || 0);
   if (n <= 39) {
     return {
       label: "Low",
-      color: "#34D399",
-      textClass: "text-emerald-400",
-      bgClass: "bg-emerald-400",
-      badgeClass: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
+      barColor: "#15803D",
+      textColor: "#166534",
+      bgColor: "#ECFDF5",
+      borderColor: "#BBF7D0",
     };
   }
   if (n <= 69) {
     return {
       label: "Medium",
-      color: "#FBBF24",
-      textClass: "text-amber-400",
-      bgClass: "bg-amber-400",
-      badgeClass: "bg-amber-500/15 text-amber-300 border-amber-500/30",
+      barColor: "#B45309",
+      textColor: "#92400E",
+      bgColor: "#FFFBEB",
+      borderColor: "#FDE68A",
     };
   }
   return {
     label: "High",
-    color: "#F87171",
-    textClass: "text-rose-400",
-    bgClass: "bg-rose-400",
-    badgeClass: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+    barColor: "#B91C1C",
+    textColor: "#991B1B",
+    bgColor: "#FEF2F2",
+    borderColor: "#FECACA",
   };
 }
 
 /**
- * Happiness is inverted: high happiness is good (green), low is bad (red).
+ * Happiness is inverted: 70+ is good (green), 40–69 is medium (amber), 0–39 is strained (red).
  */
 export function getHappinessInfo(score) {
   const n = Math.round(Number(score) || 0);
   if (n >= 70) {
-    return { label: "Thriving", color: "#34D399", textClass: "text-emerald-400" };
+    return {
+      label: "Good",
+      color: "#15803D",
+      textColor: "#166534",
+    };
   }
   if (n >= 40) {
-    return { label: "Steady", color: "#FBBF24", textClass: "text-amber-400" };
+    return {
+      label: "Moderate",
+      color: "#B45309",
+      textColor: "#92400E",
+    };
   }
-  return { label: "Strained", color: "#F87171", textClass: "text-rose-400" };
+  return {
+    label: "Strained",
+    color: "#B91C1C",
+    textColor: "#991B1B",
+  };
 }
 
 export function formatDuration(startedAt, now = Date.now()) {

@@ -1,18 +1,6 @@
-import {
-  AlertTriangle,
-  Bus,
-  Car,
-  CloudFog,
-  Loader2,
-  Power,
-  Trees,
-  X,
-  Zap,
-  ZapOff,
-} from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, Bus, Loader2, Power, Trees, X, ZapOff } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { formatDuration, formatTime, getLevelInfo } from "../utils/levels";
-import { AnimatedNumber } from "./AnimatedNumber";
 
 export function DistrictDetailModal({
   district,
@@ -23,9 +11,11 @@ export function DistrictDetailModal({
   onClose,
 }) {
   const [now, setNow] = useState(() => Date.now());
+  const closeBtnRef = useRef(null);
 
   useEffect(() => {
     if (!district) return undefined;
+    closeBtnRef.current?.focus();
     const handleKeyDown = (e) => {
       if (e.key === "Escape") onClose();
     };
@@ -45,15 +35,16 @@ export function DistrictDetailModal({
   const { id, name, traffic, power, pollution, powerOn, activeEvent } = district;
   const isBusy = Boolean(pendingAction);
   const actionsDisabled = isBusy || isConnectionLost;
+  const isJam = activeEvent?.type === "TRAFFIC_JAM";
 
   const districtEvents = events
     .filter((ev) => ev.message.toLowerCase().includes(name.toLowerCase()))
     .slice(0, 6);
 
   const metrics = [
-    { label: "Traffic", value: traffic, icon: Car, hint: "Reduced by Add Bus (-20)" },
-    { label: "Power", value: power, icon: Zap, hint: "Required for Plant Trees" },
-    { label: "Pollution", value: pollution, icon: CloudFog, hint: "Reduced by Plant Trees (-15)" },
+    { label: "Traffic", value: traffic, hint: "Reduced by Add bus (-20)" },
+    { label: "Power", value: power, hint: "Required for Plant trees" },
+    { label: "Pollution", value: pollution, hint: "Reduced by Plant trees (-15)" },
   ];
 
   return (
@@ -61,33 +52,33 @@ export function DistrictDetailModal({
       role="dialog"
       aria-modal="true"
       aria-label={`${name} district details`}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm"
+      className="fixed inset-0 z-20 flex items-center justify-center p-4 bg-[#0F172A]/40"
       onClick={onClose}
     >
       <div
-        className="glass-panel rounded-2xl w-full max-w-lg p-5 sm:p-6 space-y-5 border border-cyan-500/30 shadow-2xl"
+        className="panel w-full max-w-lg p-5 sm:p-6 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-xl font-bold text-white">{name}</h2>
+              <h2 className="text-xl font-semibold text-[#0F172A]">{name}</h2>
               {!powerOn && (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                  <ZapOff className="w-3.5 h-3.5" /> Power off
+                <span className="control-radius inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 bg-[#E2E8F0] text-[#1E293B] border border-[#94A3B8]">
+                  <ZapOff className="w-3.5 h-3.5" />
+                  Power off
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-400 mt-0.5">
-              District ID: <span className="font-mono-num text-slate-300">{id}</span> • Press Esc to close
-            </p>
+            <p className="text-xs text-[#475569] mt-0.5">Press Escape to close</p>
           </div>
           <button
+            ref={closeBtnRef}
             type="button"
             onClick={onClose}
             aria-label="Close detail panel"
-            className="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 hover:text-white border border-slate-700/80 cursor-pointer"
+            className="control-radius p-1.5 bg-white hover:bg-[#EFF6FF] active:bg-[#DBEAFE] text-[#334155] hover:text-[#1D4ED8] border border-[#CBD5E1] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -95,53 +86,58 @@ export function DistrictDetailModal({
 
         {/* Active event alert */}
         {activeEvent && (
-          <div className="rounded-xl p-3.5 bg-amber-500/10 border border-amber-500/35 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-amber-200">
-              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-400" />
+          <div
+            className="control-radius p-3 flex items-center justify-between gap-3 border"
+            style={
+              isJam
+                ? { backgroundColor: "#FFFBEB", borderColor: "#FDE68A", color: "#92400E" }
+                : { backgroundColor: "#FEF2F2", borderColor: "#FECACA", color: "#991B1B" }
+            }
+          >
+            <div className="flex items-center gap-2.5">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
               <div className="text-xs">
                 <p className="font-semibold">
-                  {activeEvent.type === "TRAFFIC_JAM" ? "Active Traffic Jam" : "Active Power Outage"}
+                  {isJam ? "Active traffic jam" : "Active power outage"}
                 </p>
-                <p className="text-amber-200/80">
-                  {activeEvent.type === "TRAFFIC_JAM"
-                    ? "Dispatch a bus route to clear the jam immediately."
-                    : "Restore power to bring the district back online."}
+                <p>
+                  {isJam
+                    ? "Add a bus route to clear the jam."
+                    : "Turn on power to restore the district."}
                 </p>
               </div>
             </div>
-            <span className="font-mono-num text-xs font-semibold text-amber-300 bg-amber-500/20 px-2.5 py-1 rounded-full shrink-0">
+            <span className="tabular-nums text-xs font-semibold shrink-0">
               {formatDuration(activeEvent.startedAt, now)}
             </span>
           </div>
         )}
 
-        {/* Metrics */}
-        <div className="space-y-3">
-          {metrics.map(({ label, value, icon: Icon, hint }) => {
+        {/* Metrics as clean divided rows (no nested cards) */}
+        <div className="divide-y divide-[#E2E8F0] border-y border-[#E2E8F0]">
+          {metrics.map(({ label, value, hint }) => {
             const level = getLevelInfo(value);
             return (
-              <div key={label} className="rounded-xl bg-slate-900/60 border border-slate-800/80 p-3 space-y-1.5">
+              <div key={label} className="py-3 space-y-1.5">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="flex items-center gap-1.5 font-semibold text-slate-200">
-                    <Icon className="w-4 h-4" style={{ color: level.color }} />
-                    {label}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <span className="text-[11px] font-semibold" style={{ color: level.color }}>
+                  <span className="font-semibold text-[#0F172A]">{label}</span>
+                  <span className="flex items-center gap-2 tabular-nums">
+                    <span className="font-semibold" style={{ color: level.textColor }}>
                       {level.label}
                     </span>
-                    <span className="text-sm font-bold text-white">
-                      <AnimatedNumber value={value} />
-                    </span>
+                    <span className="text-sm font-semibold text-[#0F172A]">{value}</span>
                   </span>
                 </div>
-                <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                <div className="h-2 rounded-sm bg-[#E2E8F0] overflow-hidden">
                   <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${Math.max(0, Math.min(100, value))}%`, backgroundColor: level.color }}
+                    className="h-full rounded-sm transition-all duration-300"
+                    style={{
+                      width: `${Math.max(0, Math.min(100, value))}%`,
+                      backgroundColor: level.barColor,
+                    }}
                   />
                 </div>
-                <p className="text-[11px] text-slate-400">{hint}</p>
+                <p className="text-xs text-[#475569]">{hint}</p>
               </div>
             );
           })}
@@ -153,10 +149,14 @@ export function DistrictDetailModal({
             type="button"
             disabled={actionsDisabled}
             onClick={() => onAction(id, "add_bus")}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/30 disabled:opacity-50 cursor-pointer"
+            className="control-radius flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-xs font-semibold bg-[#1D4ED8] hover:bg-[#1E40AF] active:bg-[#1E3A8A] text-white disabled:bg-[#94A3B8] disabled:cursor-not-allowed cursor-pointer"
           >
-            {pendingAction === "add_bus" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Bus className="w-4 h-4" />}
-            <span>Add Bus</span>
+            {pendingAction === "add_bus" ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Bus className="w-4 h-4" />
+            )}
+            <span>Add bus</span>
           </button>
 
           <button
@@ -164,39 +164,45 @@ export function DistrictDetailModal({
             disabled={actionsDisabled || !powerOn}
             title={!powerOn ? `Disabled: ${name} has no power` : "Plant trees"}
             onClick={() => onAction(id, "plant_trees")}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/30 disabled:opacity-45 cursor-pointer"
+            className="control-radius flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-xs font-semibold bg-white hover:bg-[#EFF6FF] active:bg-[#DBEAFE] text-[#1D4ED8] border border-[#1D4ED8] disabled:border-[#CBD5E1] disabled:bg-[#F1F5F9] disabled:text-[#64748B] disabled:cursor-not-allowed cursor-pointer"
           >
-            {pendingAction === "plant_trees" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trees className="w-4 h-4" />}
-            <span>Plant Trees</span>
+            {pendingAction === "plant_trees" ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Trees className="w-4 h-4" />
+            )}
+            <span>Plant trees</span>
           </button>
 
           <button
             type="button"
             disabled={actionsDisabled}
             onClick={() => onAction(id, "toggle_power")}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-xs font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/30 disabled:opacity-50 cursor-pointer"
+            className="control-radius flex flex-col items-center justify-center gap-1 px-2 py-2.5 text-xs font-semibold bg-white hover:bg-[#EFF6FF] active:bg-[#DBEAFE] text-[#1D4ED8] border border-[#1D4ED8] disabled:border-[#CBD5E1] disabled:bg-[#F1F5F9] disabled:text-[#64748B] disabled:cursor-not-allowed cursor-pointer"
           >
-            {pendingAction === "toggle_power" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Power className="w-4 h-4" />}
-            <span>{powerOn ? "Power Off" : "Restore"}</span>
+            {pendingAction === "toggle_power" ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Power className="w-4 h-4" />
+            )}
+            <span>{powerOn ? "Power off" : "Power on"}</span>
           </button>
         </div>
 
         {/* Recent district events */}
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Recent {name} Activity
-          </h3>
+          <h3 className="text-xs font-semibold text-[#334155]">Recent {name} activity</h3>
           {districtEvents.length === 0 ? (
-            <p className="text-xs text-slate-500">No recent events for {name}.</p>
+            <p className="text-xs text-[#475569]">No recent events for {name}.</p>
           ) : (
-            <ul className="space-y-1.5 max-h-32 overflow-y-auto pr-1">
+            <ul className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0] max-h-32 overflow-y-auto">
               {districtEvents.map((ev) => (
                 <li
                   key={ev._key || `${ev.id}-${ev.timestamp}`}
-                  className="text-xs text-slate-300 flex items-center justify-between gap-2 bg-slate-900/50 rounded-lg px-2.5 py-1.5 border border-slate-800/70"
+                  className="text-xs text-[#0F172A] flex items-center justify-between gap-2 py-1.5"
                 >
                   <span className="truncate">{ev.message}</span>
-                  <time className="font-mono-num text-[10px] text-slate-400 shrink-0">
+                  <time className="tabular-nums text-xs text-[#475569] shrink-0">
                     {formatTime(ev.timestamp)}
                   </time>
                 </li>

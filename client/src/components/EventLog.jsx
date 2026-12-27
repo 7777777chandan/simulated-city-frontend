@@ -1,21 +1,17 @@
-import { AlertTriangle, CheckCircle2, Terminal } from "lucide-react";
 import { formatTime } from "../utils/levels";
 
 const TYPE_STYLES = {
   ACTION: {
-    badge: "bg-cyan-500/15 text-cyan-300 border-cyan-500/30",
-    row: "border-l-cyan-400",
-    icon: Terminal,
+    label: "Action",
+    className: "bg-[#EFF6FF] text-[#1E40AF] border-[#BFDBFE]",
   },
   EVENT: {
-    badge: "bg-amber-500/15 text-amber-300 border-amber-500/35",
-    row: "border-l-amber-400",
-    icon: AlertTriangle,
+    label: "Event",
+    className: "bg-[#FFFBEB] text-[#92400E] border-[#FDE68A]",
   },
   RESOLVED: {
-    badge: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-    row: "border-l-emerald-400",
-    icon: CheckCircle2,
+    label: "Resolved",
+    className: "bg-[#ECFDF5] text-[#166534] border-[#BBF7D0]",
   },
 };
 
@@ -23,46 +19,42 @@ export function EventLog({ events }) {
   return (
     <section
       aria-label="City event log"
-      className="glass-panel rounded-2xl p-5 flex flex-col gap-3 h-full max-h-[540px]"
+      className="panel p-5 flex flex-col gap-3 h-full max-h-[500px]"
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-            Event Log
-          </h2>
-          <p className="text-xs text-slate-400">Newest first • live feed</p>
+          <h2 className="text-base font-semibold text-[#0F172A]">Event log</h2>
+          <p className="text-xs text-[#475569]">Newest first</p>
         </div>
-        <span className="text-xs font-mono-num text-slate-400 bg-slate-900/70 px-2.5 py-1 rounded-full border border-slate-800">
-          {events.length}
+        <span className="text-xs font-semibold tabular-nums text-[#334155]">
+          {events.length} entries
         </span>
       </div>
 
       {events.length === 0 ? (
-        <div className="flex-1 flex items-center justify-center py-10 text-center text-xs text-slate-400">
-          No events recorded yet. Trigger an action or wait for city simulation events.
+        <div className="flex-1 flex items-center justify-center py-10 text-center text-xs text-[#475569]">
+          No events recorded yet.
         </div>
       ) : (
-        <ul className="space-y-2 overflow-y-auto pr-1 flex-1">
+        <ul className="divide-y divide-[#E2E8F0] border-t border-[#E2E8F0] overflow-y-auto pr-1 flex-1">
           {events.map((ev) => {
             const style = TYPE_STYLES[ev.type] || TYPE_STYLES.ACTION;
-            const Icon = style.icon;
             return (
               <li
                 key={ev._key || `${ev.id}-${ev.timestamp}`}
-                className={`rounded-xl bg-slate-900/65 border border-slate-800/80 border-l-2 ${style.row} p-3 space-y-1`}
+                className="py-2.5 space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className={`inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded border ${style.badge}`}
+                    className={`control-radius text-xs font-semibold px-2 py-0.5 border ${style.className}`}
                   >
-                    <Icon className="w-3 h-3" />
-                    {ev.type}
+                    {style.label}
                   </span>
-                  <time className="text-[11px] font-mono-num text-slate-400">
+                  <time className="text-xs tabular-nums text-[#475569]">
                     {formatTime(ev.timestamp)}
                   </time>
                 </div>
-                <p className="text-xs text-slate-200 leading-relaxed">{ev.message}</p>
+                <p className="text-xs text-[#0F172A] leading-relaxed">{ev.message}</p>
               </li>
             );
           })}

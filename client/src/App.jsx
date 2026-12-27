@@ -1,4 +1,3 @@
-import { MotionConfig, motion } from "framer-motion";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { postDistrictAction } from "./api/cityApi";
@@ -16,19 +15,6 @@ import { useCityHistory } from "./hooks/useCityHistory";
 import { useCityPolling } from "./hooks/useCityPolling";
 import { useEventsLog } from "./hooks/useEventsLog";
 
-const containerVariants = {
-  hidden: { opacity: 0 },
-  visible: {
-    opacity: 1,
-    transition: { staggerChildren: 0.06 },
-  },
-};
-
-const itemVariants = {
-  hidden: { opacity: 0, y: 12 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.35 } },
-};
-
 export default function App() {
   const {
     city,
@@ -42,7 +28,6 @@ export default function App() {
   const { history } = useCityHistory(100);
 
   const [pendingActions, setPendingActions] = useState({});
-  // Map districtId -> actionType for 1.5s highlight + map cue
   const [highlightedActions, setHighlightedActions] = useState({});
   const [filter, setFilter] = useState("all");
   const [sortBy, setSortBy] = useState("default");
@@ -63,12 +48,12 @@ export default function App() {
         if (!seenEventsRef.current.has(eventKey)) {
           seenEventsRef.current.add(eventKey);
           const label =
-            d.activeEvent.type === "TRAFFIC_JAM" ? "Traffic Jam" : "Power Outage";
+            d.activeEvent.type === "TRAFFIC_JAM" ? "Traffic jam" : "Power outage";
           toast.warning(`${label} in ${d.name}`, {
             description:
               d.activeEvent.type === "TRAFFIC_JAM"
-                ? "Use Add Bus to clear the jam."
-                : "Use Restore Power to bring the grid back.",
+                ? "Add a bus route to clear the jam."
+                : "Turn on power to restore the district.",
           });
         }
       }
@@ -149,115 +134,91 @@ export default function App() {
     city?.districts?.filter((d) => Boolean(d.activeEvent)).length || 0;
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-[#070B1A] text-slate-100 relative overflow-x-hidden">
-        {/* Ambient aurora backdrop */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none fixed inset-0 overflow-hidden z-0"
-        >
-          <div className="aurora-blob absolute -top-32 -left-24 w-[480px] h-[480px] rounded-full bg-violet-600/20 blur-[130px]" />
-          <div className="aurora-blob-delayed absolute top-1/3 -right-28 w-[520px] h-[520px] rounded-full bg-cyan-500/15 blur-[140px]" />
-        </div>
+    <div className="min-h-screen bg-[#EEF2F6] text-[#0F172A] overflow-x-hidden">
+      <Toaster position="top-right" theme="light" richColors closeButton />
 
-        <Toaster
-          position="top-right"
-          theme="dark"
-          richColors
-          closeButton
-          toastOptions={{
-            className: "!bg-slate-900/95 !border-slate-700/80 !text-slate-100",
-          }}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+        <Header
+          isConnectionLost={isConnectionLost}
+          isInitialLoading={isInitialLoading}
+          lastUpdated={lastUpdated}
+          activeEventsCount={activeEventsCount}
         />
 
-        <main className="relative z-10 max-w-7xl mx-auto px-3.5 sm:px-6 py-5 space-y-5">
-          <Header
-            isConnectionLost={isConnectionLost}
-            isInitialLoading={isInitialLoading}
-            lastUpdated={lastUpdated}
-            activeEventsCount={activeEventsCount}
-          />
+        <ConnectionBanner visible={isConnectionLost} />
 
-          <ConnectionBanner visible={isConnectionLost} />
-
-          {isInitialLoading ? (
-            <LoadingSkeleton isWakingUp={isWakingUp} />
-          ) : (
-            <motion.div
-              variants={containerVariants}
-              initial="hidden"
-              animate="visible"
-              className="space-y-5"
-            >
-              {/* Top row: Summary + Isometric Map + Event Log */}
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-                <motion.div variants={itemVariants} className="lg:col-span-4 flex flex-col gap-5">
-                  <CitySummary summary={city?.summary} districts={city?.districts} />
-                  <HistoryChart history={history} />
-                </motion.div>
-
-                <motion.div variants={itemVariants} className="lg:col-span-5 flex flex-col">
-                  <CityMap
-                    districts={city?.districts}
-                    highlightedActions={highlightedActions}
-                    selectedDistrictId={selectedDistrictId}
-                    onSelectDistrict={setSelectedDistrictId}
-                  />
-                </motion.div>
-
-                <motion.div variants={itemVariants} className="lg:col-span-3 flex flex-col">
-                  <EventLog events={events} />
-                </motion.div>
+        {isInitialLoading ? (
+          <LoadingSkeleton isWakingUp={isWakingUp} />
+        ) : (
+          <div className="space-y-5">
+            {/* Top row: balanced 3-column architectural layout */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              <div className="lg:col-span-4 flex flex-col">
+                <CitySummary summary={city?.summary} districts={city?.districts} />
               </div>
 
-              {/* Filter & Sort Controls */}
-              <motion.div variants={itemVariants}>
-                <DistrictControls
-                  filter={filter}
-                  onFilterChange={setFilter}
-                  sortBy={sortBy}
-                  onSortChange={setSortBy}
-                  visibleCount={visibleDistricts.length}
-                  totalCount={city?.districts?.length || 0}
+              <div className="lg:col-span-5 flex flex-col">
+                <CityMap
+                  districts={city?.districts}
+                  highlightedActions={highlightedActions}
+                  selectedDistrictId={selectedDistrictId}
+                  onSelectDistrict={setSelectedDistrictId}
                 />
-              </motion.div>
+              </div>
 
-              {/* 4 District Cards */}
-              {visibleDistricts.length === 0 ? (
-                <div className="glass-panel rounded-2xl p-8 text-center text-sm text-slate-400">
-                  No districts match the selected filter.
-                </div>
-              ) : (
-                <section
-                  aria-label="Districts"
-                  className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
-                >
-                  {visibleDistricts.map((district) => (
-                    <DistrictCard
-                      key={district.id}
-                      district={district}
-                      isHighlighted={Boolean(highlightedActions[district.id])}
-                      isConnectionLost={isConnectionLost}
-                      pendingAction={pendingActions[district.id]}
-                      onAction={handleDistrictAction}
-                      onSelect={setSelectedDistrictId}
-                    />
-                  ))}
-                </section>
-              )}
-            </motion.div>
-          )}
-        </main>
+              <div className="lg:col-span-3 flex flex-col">
+                <EventLog events={events} />
+              </div>
+            </div>
 
-        <DistrictDetailModal
-          district={selectedDistrict}
-          events={events}
-          isConnectionLost={isConnectionLost}
-          pendingAction={selectedDistrict ? pendingActions[selectedDistrict.id] : null}
-          onAction={handleDistrictAction}
-          onClose={() => setSelectedDistrictId(null)}
-        />
-      </div>
-    </MotionConfig>
+            {/* Filter & Sort Controls */}
+            <DistrictControls
+              filter={filter}
+              onFilterChange={setFilter}
+              sortBy={sortBy}
+              onSortChange={setSortBy}
+              visibleCount={visibleDistricts.length}
+              totalCount={city?.districts?.length || 0}
+            />
+
+            {/* 4 District Cards */}
+            {visibleDistricts.length === 0 ? (
+              <div className="panel p-8 text-center text-sm text-[#475569]">
+                No districts match the selected filter.
+              </div>
+            ) : (
+              <section
+                aria-label="Districts"
+                className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"
+              >
+                {visibleDistricts.map((district) => (
+                  <DistrictCard
+                    key={district.id}
+                    district={district}
+                    isHighlighted={Boolean(highlightedActions[district.id])}
+                    isConnectionLost={isConnectionLost}
+                    pendingAction={pendingActions[district.id]}
+                    onAction={handleDistrictAction}
+                    onSelect={setSelectedDistrictId}
+                  />
+                ))}
+              </section>
+            )}
+
+            {/* History Chart */}
+            <HistoryChart history={history} />
+          </div>
+        )}
+      </main>
+
+      <DistrictDetailModal
+        district={selectedDistrict}
+        events={events}
+        isConnectionLost={isConnectionLost}
+        pendingAction={selectedDistrict ? pendingActions[selectedDistrict.id] : null}
+        onAction={handleDistrictAction}
+        onClose={() => setSelectedDistrictId(null)}
+      />
+    </div>
   );
 }

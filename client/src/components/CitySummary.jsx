@@ -1,7 +1,5 @@
-import { Car, CloudFog, Info, Zap } from "lucide-react";
 import { useState } from "react";
 import { getHappinessInfo, getLevelInfo } from "../utils/levels";
-import { AnimatedNumber } from "./AnimatedNumber";
 
 export function CitySummary({ summary, districts = [] }) {
   const [showBreakdown, setShowBreakdown] = useState(true);
@@ -16,145 +14,111 @@ export function CitySummary({ summary, districts = [] }) {
   const powerPenalty = powerOffCount * 10;
   const eventPenalty = activeEventsCount * 5;
 
-  const radius = 54;
+  const radius = 50;
   const circumference = 2 * Math.PI * radius;
   const clamped = Math.max(0, Math.min(100, happiness));
   const strokeDashoffset = circumference - (clamped / 100) * circumference;
 
   const metrics = [
-    {
-      label: "Avg Traffic",
-      value: avgTraffic,
-      icon: Car,
-      level: getLevelInfo(avgTraffic),
-    },
-    {
-      label: "Avg Power",
-      value: avgPower,
-      icon: Zap,
-      level: getLevelInfo(avgPower),
-    },
-    {
-      label: "Avg Pollution",
-      value: avgPollution,
-      icon: CloudFog,
-      level: getLevelInfo(avgPollution),
-    },
+    { label: "Avg traffic", value: avgTraffic, level: getLevelInfo(avgTraffic) },
+    { label: "Avg power", value: avgPower, level: getLevelInfo(avgPower) },
+    { label: "Avg pollution", value: avgPollution, level: getLevelInfo(avgPollution) },
   ];
 
   return (
-    <section
-      aria-label="City summary"
-      className="glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4"
-    >
+    <section aria-label="City summary" className="panel p-5 flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
-            City Happiness
-          </h2>
-          <p className={`text-xs font-medium mt-0.5 ${happinessInfo.textClass}`}>
-            {happinessInfo.label} condition
+          <h2 className="text-base font-semibold text-[#0F172A]">City happiness</h2>
+          <p className="text-xs font-semibold mt-0.5" style={{ color: happinessInfo.textColor }}>
+            {happinessInfo.label} ({happiness}/100)
           </p>
         </div>
         <button
           type="button"
           onClick={() => setShowBreakdown((v) => !v)}
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-300 hover:text-white bg-slate-800/70 hover:bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700/70 transition-colors cursor-pointer"
+          className="control-radius text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF] active:bg-[#DBEAFE] border border-[#CBD5E1] px-2.5 py-1.5 transition-colors cursor-pointer"
         >
-          <Info className="w-3.5 h-3.5 text-cyan-300" />
-          {showBreakdown ? "Hide math" : "Score math"}
+          {showBreakdown ? "Hide breakdown" : "Show breakdown"}
         </button>
       </div>
 
-      {/* Happiness Ring */}
-      <div className="flex flex-col items-center justify-center py-1">
-        <div className="relative w-32 h-32 flex items-center justify-center">
-          <svg className="w-32 h-32 -rotate-90" viewBox="0 0 132 132" aria-hidden="true">
+      {/* Ring + breakdown side-by-side on desktop/mobile when compact */}
+      <div className="flex items-center gap-5">
+        <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
+          <svg className="w-28 h-28 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
             <circle
-              cx="66"
-              cy="66"
+              cx="60"
+              cy="60"
               r={radius}
               fill="none"
-              stroke="rgba(148, 163, 184, 0.14)"
-              strokeWidth="11"
+              stroke="#E2E8F0"
+              strokeWidth="10"
             />
             <circle
-              cx="66"
-              cy="66"
+              cx="60"
+              cy="60"
               r={radius}
               fill="none"
               stroke={happinessInfo.color}
-              strokeWidth="11"
+              strokeWidth="10"
               strokeLinecap="round"
               strokeDasharray={circumference}
               strokeDashoffset={strokeDashoffset}
-              style={{
-                transition: "stroke-dashoffset 600ms ease, stroke 400ms ease",
-                filter: `drop-shadow(0 0 10px ${happinessInfo.color}55)`,
-              }}
+              style={{ transition: "stroke-dashoffset 400ms ease, stroke 300ms ease" }}
             />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <span className="text-3xl font-bold tracking-tight text-white">
-              <AnimatedNumber value={happiness} />
+            <span className="text-2xl font-semibold text-[#0F172A] tabular-nums">
+              {happiness}
             </span>
-            <span className="text-[10px] uppercase tracking-widest text-slate-400">
-              / 100
-            </span>
+            <span className="text-xs text-[#475569]">of 100</span>
           </div>
         </div>
+
+        {showBreakdown && (
+          <dl className="flex-1 space-y-1.5 text-xs border-l border-[#E2E8F0] pl-4">
+            <div className="flex justify-between gap-2">
+              <dt className="text-[#475569]">Base score</dt>
+              <dd className="font-semibold text-[#0F172A] tabular-nums">100</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-[#475569]">Traffic and pollution</dt>
+              <dd className="font-semibold text-[#92400E] tabular-nums">-{avgLoadPenalty}</dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-[#475569]">Power off ({powerOffCount}×10)</dt>
+              <dd
+                className="font-semibold tabular-nums"
+                style={{ color: powerPenalty > 0 ? "#991B1B" : "#475569" }}
+              >
+                -{powerPenalty}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-2">
+              <dt className="text-[#475569]">Active events ({activeEventsCount}×5)</dt>
+              <dd
+                className="font-semibold tabular-nums"
+                style={{ color: eventPenalty > 0 ? "#991B1B" : "#475569" }}
+              >
+                -{eventPenalty}
+              </dd>
+            </div>
+          </dl>
+        )}
       </div>
 
-      {/* Happiness Breakdown */}
-      {showBreakdown && (
-        <div className="rounded-xl bg-slate-900/65 border border-slate-800/80 p-3 space-y-1.5 text-xs">
-          <div className="flex justify-between text-slate-300">
-            <span>Base score</span>
-            <span className="font-mono-num text-emerald-300">100</span>
-          </div>
-          <div className="flex justify-between text-slate-400">
-            <span>Traffic + Pollution drag</span>
-            <span className="font-mono-num text-amber-300">-{avgLoadPenalty}</span>
-          </div>
-          <div className="flex justify-between text-slate-400">
-            <span>Power-off penalty ({powerOffCount}×10)</span>
-            <span className={`font-mono-num ${powerPenalty > 0 ? "text-rose-300" : "text-slate-500"}`}>
-              -{powerPenalty}
-            </span>
-          </div>
-          <div className="flex justify-between text-slate-400">
-            <span>Active events ({activeEventsCount}×5)</span>
-            <span className={`font-mono-num ${eventPenalty > 0 ? "text-rose-300" : "text-slate-500"}`}>
-              -{eventPenalty}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {/* 3 Averages */}
-      <div className="grid grid-cols-3 gap-2">
-        {metrics.map(({ label, value, icon: Icon, level }) => (
-          <div
-            key={label}
-            className="rounded-xl bg-slate-900/60 border border-slate-800/80 p-2.5 flex flex-col gap-1"
-          >
-            <div className="flex items-center justify-between gap-1 text-slate-400">
-              <Icon className="w-3.5 h-3.5 shrink-0" style={{ color: level.color }} />
-              <span
-                className="text-[10px] font-semibold px-1.5 py-0.5 rounded border"
-                style={{
-                  color: level.color,
-                  borderColor: `${level.color}44`,
-                  backgroundColor: `${level.color}18`,
-                }}
-              >
+      {/* 3 Averages as a clean divided row (no nested cards) */}
+      <div className="grid grid-cols-3 divide-x divide-[#E2E8F0] border-t border-[#E2E8F0] pt-3.5">
+        {metrics.map(({ label, value, level }) => (
+          <div key={label} className="px-2 first:pl-0 last:pr-0 space-y-0.5">
+            <div className="text-xs text-[#475569]">{label}</div>
+            <div className="flex items-baseline gap-1.5 flex-wrap">
+              <span className="text-lg font-semibold text-[#0F172A] tabular-nums">{value}</span>
+              <span className="text-xs font-semibold" style={{ color: level.textColor }}>
                 {level.label}
               </span>
             </div>
-            <div className="text-lg font-bold text-white">
-              <AnimatedNumber value={value} />
-            </div>
-            <div className="text-[11px] text-slate-400 leading-tight">{label}</div>
           </div>
         ))}
       </div>
