@@ -43,6 +43,7 @@ export function City3DWrapper({
   actionCue,
 }) {
   const [webglReady] = useState(() => checkWebGLSupport());
+  const [resetSignal, setResetSignal] = useState(0);
 
   useEffect(() => {
     const onKeyDown = (e) => {
@@ -77,7 +78,7 @@ export function City3DWrapper({
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {selectedDistrictId && (
             <button
               type="button"
@@ -87,10 +88,20 @@ export function City3DWrapper({
               Whole city
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              onSelectDistrict(null);
+              setResetSignal((n) => n + 1);
+            }}
+            className="control-radius px-3 py-1.5 text-xs font-semibold bg-white hover:bg-[#EFF6FF] active:bg-[#DBEAFE] text-[#1D4ED8] border border-[#CBD5E1] cursor-pointer"
+          >
+            Reset view
+          </button>
         </div>
       </div>
 
-      <div className="control-radius relative h-[380px] sm:h-[480px] lg:h-[520px] bg-[#E2E8F0] border border-[#CBD5E1] overflow-hidden">
+      <div className="control-radius relative h-[380px] sm:h-[480px] lg:h-[540px] bg-[#E3EAF2] border border-[#CBD5E1] overflow-hidden">
         <WebGLErrorBoundary fallback={fallbackMap}>
           <Suspense
             fallback={
@@ -104,6 +115,7 @@ export function City3DWrapper({
               selectedDistrictId={selectedDistrictId}
               onSelectDistrict={onSelectDistrict}
               actionCue={actionCue}
+              resetSignal={resetSignal}
             />
           </Suspense>
         </WebGLErrorBoundary>
