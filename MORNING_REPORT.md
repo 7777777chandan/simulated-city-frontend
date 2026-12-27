@@ -35,7 +35,7 @@ All overnight upgrades were built and verified on the **`overnight`** branch (br
 | Lost connection (`Connection lost` banner, disabled actions) | **PASS** | Verified with port `4000` stopped (`docs/screenshots/connection-lost.png`) |
 | `prefers-reduced-motion: reduce` | **PASS** | Verified in headless Chrome with `--force-prefers-reduced-motion` |
 | WebGL-disabled 2D SVG fallback (`--disable-gpu`) | **PASS (DOM verified)** | Verified `City scale model` rendered cleanly without WebGL |
-| Vercel branch preview URL | **Not checked** | Branch `overnight` was pushed to GitHub; check your Vercel dashboard for any auto-created preview deployment, while production (`main`) remains at `https://citypulse-delta-beryl.vercel.app` |
+| Vercel branch preview URL | **PASS** | `https://citypulse-git-overnight-abc-s.vercel.app` is live and `READY` (production `main` stays untouched at `https://citypulse-delta-beryl.vercel.app`) |
 | Chaos mode (`npm run start:chaos`) re-run after UI upgrade | **Not re-tested on `overnight`** | Tested earlier on `redesign` (`useCityPolling` failure threshold `2` logic is unchanged) |
 
 ---
