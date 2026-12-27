@@ -1,4 +1,5 @@
-import { Component, Suspense, lazy, useEffect, useRef, useState } from "react";
+import { Camera, Maximize2, Minimize2, Play, Square } from "lucide-react";
+import { Component, Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { getLevelInfo } from "../utils/levels";
 import { CityMap } from "./CityMap";
 
@@ -9,6 +10,13 @@ const VIEW_MODES = [
   { id: "traffic", label: "Traffic" },
   { id: "power", label: "Power" },
   { id: "pollution", label: "Pollution" },
+];
+
+const MINI_QUADRANTS = [
+  { id: "residential", short: "Res", x: 10, y: 10 },
+  { id: "commercial", short: "Com", x: 52, y: 10 },
+  { id: "industrial", short: "Ind", x: 10, y: 50 },
+  { id: "green", short: "Grn", x: 52, y: 50 },
 ];
 
 function checkWebGLSupport() {
@@ -50,28 +58,62 @@ export function City3DWrapper({
   onSelectDistrict,
   actionCue,
   isReplaying = false,
+  viewMode = "model",
+  onViewModeChange,
+  isEvening = false,
+  detailMode = "auto",
+  onDetailModeChange,
+  isPresentation = false,
+  onTogglePresentation,
+  resetSignal = 0,
+  onResetView,
 }) {
   const [webglReady] = useState(() => checkWebGLSupport());
-  const [resetSignal, setResetSignal] = useState(0);
-  const [viewMode, setViewMode] = useState("model");
-  const [isEvening, setIsEvening] = useState(false);
-  const [detailMode, setDetailMode] = useState("auto");
   const [autoLowTriggered, setAutoLowTriggered] = useState(false);
   const [hoveredDistrictId, setHoveredDistrictId] = useState(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const labelRefs = useRef({});
+  const canvasDomRef = useRef(null);
+  const sectionRef = useRef(null);
 
   const effectiveDetail =
     detailMode === "low" || (detailMode === "auto" && autoLowTriggered) ? "low" : "high";
 
+  const getLabelEl = useCallback((id) => labelRefs.current[id], []);
+
   useEffect(() => {
-    const onKeyDown = (e) => {
-      if (e.key === "Escape" && selectedDistrictId) {
-        onSelectDistrict(null);
-      }
+    const onFsChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
     };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [selectedDistrictId, onSelectDistrict]);
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const handleSavePhoto = useCallback(() => {
+    const canvas = canvasDomRef.current;
+    if (!canvas) return;
+    try {
+      const dataUrl = canvas.toDataURL("image/png");
+      const link = document.createElement("a");
+      link.href = dataUrl;
+      link.download = `citypulse-${Date.now()}.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch {
+      // Ignore screenshot restriction errors
+    }
+  }, []);
+
+  const handleToggleFullscreen = useCallback(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    if (!document.fullscreenElement) {
+      el.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  }, []);
 
   const fallbackMap = (
     <CityMap
@@ -88,104 +130,167 @@ export function City3DWrapper({
   }
 
   return (
-    <section aria-label="3D city scale model" className="panel p-4 sm:p-5 flex flex-col gap-3">
+    <section
+      ref={sectionRef}
+      aria-label="3D city scale model"
+      className={[
+        "panel p-3 sm:p-4 flex flex-col gap-2.5",
+        isFullscreen ? "bg-[#EEF2F6] p-4 h-screen" : "",
+      ].join(" ")}
+    >
+      {/* Top toolbar (hidden in presentation mode except Exit button) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold text-[#0F172A]">City scale model</h2>
-          <p className="text-xs text-[#475569]">
-            Hover or tap a district for values, drag to rotate, scroll or pinch to zoom
-          </p>
+        <div className="min-w-0">
+          <h2 className="text-sm sm:text-base font-semibold text-[#0F172A]">
+            City scale model
+          </h2>
+          {!isPresentation && (
+            <p className="text-xs text-[#475569]">
+              Hover or tap a district for values, drag to rotate, scroll or pinch to zoom
+            </p>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {selectedDistrictId && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {selectedDistrictId && !isPresentation && (
             <button
               type="button"
               onClick={() => onSelectDistrict(null)}
-              className="control-radius px-3 py-1.5 text-xs font-semibold bg-[#1D4ED8] hover:bg-[#1E40AF] active:bg-[#1E3A8A] text-white cursor-pointer"
+              title="Zoom back to whole city (Esc)"
+              className="control-radius min-h-[36px] sm:min-h-0 px-2.5 py-1.5 text-xs font-semibold bg-[#1D4ED8] hover:bg-[#1E40AF] active:bg-[#1E3A8A] text-white cursor-pointer"
             >
               Whole city
             </button>
           )}
+
+          {!isPresentation && (
+            <>
+              <button
+                type="button"
+                onClick={onResetView}
+                title="Reset camera angle (R)"
+                className="control-radius min-h-[36px] sm:min-h-0 px-2.5 py-1.5 text-xs font-semibold bg-white hover:bg-[#EFF6FF] active:bg-[#DBEAFE] text-[#1D4ED8] border border-[#CBD5E1] cursor-pointer"
+              >
+                Reset view
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onDetailModeChange?.(effectiveDetail === "high" ? "low" : "high")}
+                title="Switch 3D shadows and ambient life detail"
+                className="control-radius min-h-[36px] sm:min-h-0 px-2.5 py-1.5 text-xs font-semibold bg-white text-[#334155] border border-[#CBD5E1] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] cursor-pointer"
+              >
+                Detail: {effectiveDetail === "high" ? "High" : "Low"}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleSavePhoto}
+                title="Download PNG screenshot of 3D city"
+                aria-label="Save 3D screenshot"
+                className="control-radius min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-white text-[#334155] border border-[#CBD5E1] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" aria-hidden="true" />
+                <span className="hidden sm:inline">Photo</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleFullscreen}
+                title="Toggle full-screen 3D city view"
+                aria-label={isFullscreen ? "Exit full screen" : "Full screen city view"}
+                className="control-radius min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold bg-white text-[#334155] border border-[#CBD5E1] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] cursor-pointer"
+              >
+                {isFullscreen ? (
+                  <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                ) : (
+                  <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                )}
+              </button>
+            </>
+          )}
+
           <button
             type="button"
-            onClick={() => {
-              onSelectDistrict(null);
-              setResetSignal((n) => n + 1);
-            }}
-            className="control-radius px-3 py-1.5 text-xs font-semibold bg-white hover:bg-[#EFF6FF] active:bg-[#DBEAFE] text-[#1D4ED8] border border-[#CBD5E1] cursor-pointer"
-          >
-            Reset view
-          </button>
-          <button
-            type="button"
-            aria-pressed={isEvening}
-            onClick={() => setIsEvening((v) => !v)}
+            aria-pressed={isPresentation}
+            onClick={onTogglePresentation}
+            title="Slowly tour the city and hide side controls"
             className={[
-              "control-radius px-2.5 py-1.5 text-xs font-semibold border transition-colors cursor-pointer",
-              isEvening
+              "control-radius min-h-[36px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border cursor-pointer",
+              isPresentation
                 ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
                 : "bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]",
             ].join(" ")}
           >
-            Evening view
-          </button>
-          <button
-            type="button"
-            onClick={() => setDetailMode(effectiveDetail === "high" ? "low" : "high")}
-            className="control-radius px-2.5 py-1.5 text-xs font-semibold bg-white text-[#334155] border border-[#CBD5E1] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] cursor-pointer"
-          >
-            Detail: {effectiveDetail === "high" ? "High" : "Low"}
+            {isPresentation ? (
+              <Square className="w-3 h-3" aria-hidden="true" />
+            ) : (
+              <Play className="w-3 h-3" aria-hidden="true" />
+            )}
+            <span>{isPresentation ? "Exit tour" : "Tour"}</span>
           </button>
         </div>
       </div>
 
       {/* View mode shading buttons + legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[#E2E8F0] py-2">
-        <div
-          className="flex flex-wrap items-center gap-1.5"
-          role="group"
-          aria-label="District shading view"
-        >
-          <span className="text-xs font-semibold text-[#334155] mr-1">View:</span>
-          {VIEW_MODES.map((m) => {
-            const active = viewMode === m.id;
-            return (
-              <button
-                key={m.id}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setViewMode(m.id)}
-                className={[
-                  "control-radius px-2.5 py-1 text-xs font-semibold border transition-colors cursor-pointer",
-                  active
-                    ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
-                    : "bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]",
-                ].join(" ")}
-              >
-                {m.label}
-              </button>
-            );
-          })}
-        </div>
+      {!isPresentation && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-y border-[#E2E8F0] py-1.5">
+          <div
+            className="flex flex-wrap items-center gap-1.5"
+            role="group"
+            aria-label="District shading view"
+          >
+            <span className="text-xs font-semibold text-[#334155] mr-1">View:</span>
+            {VIEW_MODES.map((m) => {
+              const active = viewMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => onViewModeChange?.(m.id)}
+                  title={`Shade districts by ${m.label.toLowerCase()}`}
+                  className={[
+                    "control-radius px-2.5 py-1 text-xs font-semibold border transition-colors cursor-pointer",
+                    active
+                      ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                      : "bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]",
+                  ].join(" ")}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
 
-        <div
-          className="flex flex-wrap items-center gap-3 text-xs text-[#334155]"
-          aria-label="Level shading legend"
-        >
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#15803D]" /> Low (0–39)
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#B45309]" /> Medium (40–69)
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-[#B91C1C]" /> High (70–100)
-          </span>
+          <div
+            className="flex flex-wrap items-center gap-3 text-xs text-[#334155]"
+            aria-label="Level shading legend"
+          >
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#15803D]" /> Low (0–39)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#B45309]" /> Medium (40–69)
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-sm bg-[#B91C1C]" /> High (70–100)
+            </span>
+          </div>
         </div>
-      </div>
+      )}
 
-      <div className="control-radius relative h-[380px] sm:h-[480px] lg:h-[520px] bg-[#E3EAF2] border border-[#CBD5E1] overflow-hidden">
+      {/* 3D Canvas Container */}
+      <div
+        className={[
+          "control-radius relative bg-[#E3EAF2] border border-[#CBD5E1] overflow-hidden",
+          isFullscreen
+            ? "flex-1"
+            : isPresentation
+            ? "h-[520px] sm:h-[620px]"
+            : "h-[340px] sm:h-[430px] lg:h-[470px]",
+        ].join(" ")}
+      >
         <WebGLErrorBoundary fallback={fallbackMap}>
           <Suspense
             fallback={
@@ -199,11 +304,15 @@ export function City3DWrapper({
               selectedDistrictId={selectedDistrictId}
               onSelectDistrict={onSelectDistrict}
               onHoverDistrict={setHoveredDistrictId}
-              labelRefs={labelRefs}
+              getLabelEl={getLabelEl}
+              onCanvasReady={(dom) => {
+                canvasDomRef.current = dom;
+              }}
               actionCue={actionCue}
               resetSignal={resetSignal}
               viewMode={viewMode}
               isEvening={isEvening}
+              isPresentation={isPresentation}
               detailMode={detailMode}
               effectiveDetail={effectiveDetail}
               onAutoLow={() => setAutoLowTriggered(true)}
@@ -211,7 +320,7 @@ export function City3DWrapper({
           </Suspense>
         </WebGLErrorBoundary>
 
-        {/* Projected 3D District Labels + Hover/Tap Values (clamped inside canvas, zero extreme z-index) */}
+        {/* Non-overlapping Projected District Labels */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden z-10">
           {districts.map((d) => {
             const metricValue =
@@ -225,7 +334,8 @@ export function City3DWrapper({
             const level = getLevelInfo(metricValue);
             const isJam = d.activeEvent?.type === "TRAFFIC_JAM";
             const isOutage = d.activeEvent?.type === "POWER_OUTAGE";
-            const showDetails = hoveredDistrictId === d.id || selectedDistrictId === d.id;
+            const showDetails =
+              !isPresentation && (hoveredDistrictId === d.id || selectedDistrictId === d.id);
 
             return (
               <div
@@ -300,6 +410,51 @@ export function City3DWrapper({
             );
           })}
         </div>
+
+        {/* Mini-map showing which district is in view */}
+        {!isPresentation && (
+          <div
+            aria-label="City mini map"
+            className="hidden sm:block absolute bottom-2.5 right-2.5 z-10 bg-white/95 border border-[#CBD5E1] control-radius p-1.5 shadow-sm"
+          >
+            <svg viewBox="0 0 96 90" className="w-20 h-[74px] block">
+              <line x1="4" y1="45" x2="92" y2="45" stroke="#2A9D8F" strokeWidth="4" />
+              {MINI_QUADRANTS.map((q) => {
+                const isSelected = selectedDistrictId === q.id;
+                const d = districts.find((x) => x.id === q.id);
+                const level = d ? getLevelInfo(Math.max(d.traffic, d.pollution)) : null;
+                return (
+                  <g
+                    key={q.id}
+                    onClick={() => onSelectDistrict(q.id)}
+                    className="cursor-pointer"
+                  >
+                    <rect
+                      x={q.x}
+                      y={q.y}
+                      width="34"
+                      height="30"
+                      rx="3"
+                      fill={isSelected ? "#DBEAFE" : "#F8FAFC"}
+                      stroke={isSelected ? "#1D4ED8" : level?.barColor || "#94A3B8"}
+                      strokeWidth={isSelected ? "2" : "1.2"}
+                    />
+                    <text
+                      x={q.x + 17}
+                      y={q.y + 18}
+                      textAnchor="middle"
+                      fontSize="9"
+                      fontWeight="600"
+                      fill={isSelected ? "#1E3A8A" : "#0F172A"}
+                    >
+                      {q.short}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          </div>
+        )}
       </div>
     </section>
   );

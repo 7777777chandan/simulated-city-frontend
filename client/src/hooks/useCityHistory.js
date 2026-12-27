@@ -10,14 +10,19 @@ export function useCityHistory(limit = 100) {
   const [history, setHistory] = useState([]);
   const inFlightRef = useRef(false);
   const timerRef = useRef(null);
+  const abortRef = useRef(null);
   const mountedRef = useRef(true);
+  const pollRef = useRef(null);
 
   const pollHistory = useCallback(async () => {
     if (!mountedRef.current || inFlightRef.current) return;
     inFlightRef.current = true;
 
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     try {
-      const data = await fetchHistory(limit);
+      const data = await fetchHistory(limit, controller.signal);
       if (mountedRef.current && Array.isArray(data)) {
         setHistory(data);
       }
@@ -27,10 +32,14 @@ export function useCityHistory(limit = 100) {
       inFlightRef.current = false;
       if (mountedRef.current) {
         clearTimeout(timerRef.current);
-        timerRef.current = setTimeout(pollHistory, HISTORY_POLL_MS);
+        timerRef.current = setTimeout(() => pollRef.current?.(), HISTORY_POLL_MS);
       }
     }
   }, [limit]);
+
+  useEffect(() => {
+    pollRef.current = pollHistory;
+  }, [pollHistory]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -38,6 +47,7 @@ export function useCityHistory(limit = 100) {
     return () => {
       mountedRef.current = false;
       clearTimeout(timerRef.current);
+      if (abortRef.current) abortRef.current.abort();
     };
   }, [pollHistory]);
 

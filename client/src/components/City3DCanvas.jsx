@@ -9,7 +9,8 @@ import { GreenDistrict } from "./city3d/GreenDistrict";
 import { IndustrialDistrict } from "./city3d/IndustrialDistrict";
 import { PALETTE } from "./city3d/palette";
 import { ResidentialDistrict } from "./city3d/ResidentialDistrict";
-import { DISTRICT_CENTERS, WorldTerrain } from "./city3d/WorldTerrain";
+import { WorldTerrain } from "./city3d/WorldTerrain";
+import { DISTRICT_CENTERS } from "./city3d/worldConstants";
 
 const OVERVIEW_CAM = new THREE.Vector3(12.5, 15.0, 17.8);
 const OVERVIEW_TARGET = new THREE.Vector3(0, 0, 0);
@@ -21,13 +22,23 @@ const LABEL_WORLD_POS = {
   green: new THREE.Vector3(4.1, 2.0, 4.9),
 };
 
-function CameraRig({ selectedDistrictId, resetSignal, controlsRef, reducedMotion }) {
+function CameraRig({
+  selectedDistrictId,
+  resetSignal,
+  controlsRef,
+  reducedMotion,
+  isPresentation,
+}) {
   const { camera } = useThree();
   const desiredPos = useRef(OVERVIEW_CAM.clone());
   const desiredTarget = useRef(OVERVIEW_TARGET.clone());
   const isFlying = useRef(false);
 
   useEffect(() => {
+    if (isPresentation) {
+      isFlying.current = false;
+      return;
+    }
     if (selectedDistrictId && DISTRICT_CENTERS[selectedDistrictId]) {
       const [x, , z] = DISTRICT_CENTERS[selectedDistrictId];
       desiredTarget.current.set(x, 0.5, z);
@@ -47,10 +58,25 @@ function CameraRig({ selectedDistrictId, resetSignal, controlsRef, reducedMotion
     } else {
       isFlying.current = true;
     }
-  }, [selectedDistrictId, resetSignal, camera, controlsRef, reducedMotion]);
+  }, [selectedDistrictId, resetSignal, camera, controlsRef, reducedMotion, isPresentation]);
 
-  useFrame((_, delta) => {
-    if (!isFlying.current || !controlsRef.current) return;
+  useFrame(({ clock }, delta) => {
+    if (!controlsRef.current) return;
+
+    if (isPresentation && !reducedMotion) {
+      const angle = clock.elapsedTime * 0.14;
+      const radius = 19.5;
+      camera.position.set(
+        Math.cos(angle) * radius,
+        13.5 + Math.sin(clock.elapsedTime * 0.25) * 1.4,
+        Math.sin(angle) * radius
+      );
+      controlsRef.current.target.set(0, 0, 0);
+      controlsRef.current.update();
+      return;
+    }
+
+    if (!isFlying.current) return;
     const step = Math.min(1, delta * 4.5);
     camera.position.lerp(desiredPos.current, step);
     controlsRef.current.target.lerp(desiredTarget.current, step);
@@ -68,43 +94,66 @@ function CameraRig({ selectedDistrictId, resetSignal, controlsRef, reducedMotion
 }
 
 /**
- * Projects 3D district anchor points to 2D canvas positions without ReactDOM portals or extreme z-index.
+ * Projects 3D district anchor points to 2D canvas positions, clamps inside viewport,
+ * and separates overlapping boxes so labels never collide.
  */
-function LabelProjector({ labelRefs }) {
+function LabelProjector({ getLabelEl }) {
   const { camera, size } = useThree();
   const tmp = useRef(new THREE.Vector3());
 
   useFrame(() => {
-    if (!labelRefs?.current) return;
+    const boxes = [];
     for (const [id, worldPos] of Object.entries(LABEL_WORLD_POS)) {
-      const el = labelRefs.current[id];
+      const el = getLabelEl(id);
       if (!el) continue;
 
       tmp.current.copy(worldPos).project(camera);
-      const isBehind = tmp.current.z > 1;
-      if (isBehind) {
+      if (tmp.current.z > 1) {
         el.style.opacity = "0";
         continue;
       }
 
       const rawX = (tmp.current.x * 0.5 + 0.5) * size.width;
       const rawY = (-tmp.current.y * 0.5 + 0.5) * size.height;
-      const halfW = (el.offsetWidth || 130) / 2;
-      const halfH = (el.offsetHeight || 40) / 2;
-      const x = Math.max(halfW + 8, Math.min(size.width - halfW - 8, rawX));
-      const y = Math.max(halfH + 8, Math.min(size.height - halfH - 8, rawY));
+      const w = el.offsetWidth || 132;
+      const h = el.offsetHeight || 36;
+      const x = Math.max(w / 2 + 8, Math.min(size.width - w / 2 - 8, rawX));
+      const y = Math.max(h / 2 + 8, Math.min(size.height - h / 2 - 8, rawY));
 
-      el.style.opacity = "1";
-      el.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      boxes.push({ id, el, x, y, w, h });
+    }
+
+    // Repulsion pass so labels never overlap each other
+    for (let pass = 0; pass < 3; pass++) {
+      for (let i = 0; i < boxes.length; i++) {
+        for (let j = i + 1; j < boxes.length; j++) {
+          const a = boxes[i];
+          const b = boxes[j];
+          const overlapX = (a.w + b.w) / 2 + 6 - Math.abs(a.x - b.x);
+          const overlapY = (a.h + b.h) / 2 + 6 - Math.abs(a.y - b.y);
+          if (overlapX > 0 && overlapY > 0) {
+            const pushY = overlapY / 2 + 1;
+            if (a.y <= b.y) {
+              a.y = Math.max(a.h / 2 + 8, a.y - pushY);
+              b.y = Math.min(size.height - b.h / 2 - 8, b.y + pushY);
+            } else {
+              b.y = Math.max(b.h / 2 + 8, b.y - pushY);
+              a.y = Math.min(size.height - a.h / 2 - 8, a.y + pushY);
+            }
+          }
+        }
+      }
+    }
+
+    for (const b of boxes) {
+      b.el.style.opacity = "1";
+      b.el.style.transform = `translate3d(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
     }
   });
 
   return null;
 }
 
-/**
- * Monitors frame times after initial warmup and steps down to Low detail if FPS stays below 25.
- */
 function PerformanceMonitor({ detailMode, onAutoLow }) {
   const samplesRef = useRef({
     frames: 0,
@@ -206,11 +255,13 @@ export default function City3DCanvas({
   selectedDistrictId,
   onSelectDistrict,
   onHoverDistrict,
-  labelRefs,
+  getLabelEl,
+  onCanvasReady,
   actionCue,
   resetSignal = 0,
   viewMode = "model",
   isEvening = false,
+  isPresentation = false,
   detailMode = "auto",
   effectiveDetail = "high",
   onAutoLow,
@@ -263,9 +314,11 @@ export default function City3DCanvas({
     <Canvas
       shadows={effectiveDetail === "high" ? "percentage" : false}
       dpr={effectiveDetail === "low" ? [1, 1.25] : [1, 2]}
+      gl={{ preserveDrawingBuffer: true }}
       frameloop={isTabVisible ? "always" : "never"}
       camera={{ position: [12.5, 15.0, 17.8], fov: 36 }}
       style={{ width: "100%", height: "100%", touchAction: "pan-y" }}
+      onCreated={({ gl }) => onCanvasReady?.(gl.domElement)}
       onPointerMissed={() => onSelectDistrict(null)}
     >
       <color attach="background" args={[isEvening ? "#B9C6D8" : PALETTE.tableBg]} />
@@ -289,13 +342,14 @@ export default function City3DCanvas({
       />
 
       <PerformanceMonitor detailMode={detailMode} onAutoLow={onAutoLow} />
-      <LabelProjector labelRefs={labelRefs} />
+      <LabelProjector getLabelEl={getLabelEl} />
 
       <CameraRig
         selectedDistrictId={selectedDistrictId}
         resetSignal={resetSignal}
         controlsRef={controlsRef}
         reducedMotion={reducedMotion}
+        isPresentation={isPresentation}
       />
 
       <OrbitControls

@@ -2,7 +2,7 @@ import { Loader2 } from "lucide-react";
 
 export function LoadingSkeleton({ isWakingUp }) {
   return (
-    <div className="space-y-5" aria-busy="true" aria-label="Loading city dashboard">
+    <div className="space-y-4" aria-busy="true" aria-label="Loading city dashboard">
       {isWakingUp && (
         <div
           role="status"
@@ -20,44 +20,34 @@ export function LoadingSkeleton({ isWakingUp }) {
         </div>
       )}
 
-      {/* Top row matching CitySummary + CityMap + EventLog */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div className="lg:col-span-4 panel p-5 h-72 space-y-4">
-          <div className="h-4 w-32 bg-[#E2E8F0] rounded" />
-          <div className="h-28 w-28 rounded-full bg-[#E2E8F0]" />
-          <div className="grid grid-cols-3 gap-3 pt-2">
-            <div className="h-10 bg-[#E2E8F0] rounded" />
-            <div className="h-10 bg-[#E2E8F0] rounded" />
-            <div className="h-10 bg-[#E2E8F0] rounded" />
-          </div>
+      {/* Top Summary Strip skeleton */}
+      <div className="panel p-4 h-24 flex items-center justify-between gap-4">
+        <div className="h-16 w-16 rounded-full bg-[#E2E8F0] shrink-0" />
+        <div className="grid grid-cols-3 gap-4 flex-1 max-w-xl">
+          <div className="h-12 bg-[#E2E8F0] rounded" />
+          <div className="h-12 bg-[#E2E8F0] rounded" />
+          <div className="h-12 bg-[#E2E8F0] rounded" />
         </div>
-        <div className="lg:col-span-5 panel p-5 h-72 space-y-3">
-          <div className="h-4 w-36 bg-[#E2E8F0] rounded" />
-          <div className="h-56 bg-[#E2E8F0] rounded" />
-        </div>
-        <div className="lg:col-span-3 panel p-5 h-72 space-y-3">
-          <div className="h-4 w-24 bg-[#E2E8F0] rounded" />
-          <div className="h-10 bg-[#E2E8F0] rounded" />
-          <div className="h-10 bg-[#E2E8F0] rounded" />
-          <div className="h-10 bg-[#E2E8F0] rounded" />
+        <div className="hidden lg:flex gap-2">
+          <div className="h-8 w-20 bg-[#E2E8F0] rounded" />
+          <div className="h-8 w-20 bg-[#E2E8F0] rounded" />
+          <div className="h-8 w-20 bg-[#E2E8F0] rounded" />
+          <div className="h-8 w-20 bg-[#E2E8F0] rounded" />
         </div>
       </div>
 
-      {/* 4 District cards row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="panel p-5 h-56 space-y-3">
-            <div className="h-5 w-28 bg-[#E2E8F0] rounded" />
-            <div className="h-2.5 w-full bg-[#E2E8F0] rounded" />
-            <div className="h-2.5 w-full bg-[#E2E8F0] rounded" />
-            <div className="h-2.5 w-full bg-[#E2E8F0] rounded" />
-            <div className="grid grid-cols-3 gap-2 pt-3">
-              <div className="h-10 bg-[#E2E8F0] rounded" />
-              <div className="h-10 bg-[#E2E8F0] rounded" />
-              <div className="h-10 bg-[#E2E8F0] rounded" />
-            </div>
-          </div>
-        ))}
+      {/* Control Room Center: 3D Map + Right Inspector */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-8 panel p-4 h-[440px] sm:h-[520px] space-y-3">
+          <div className="h-5 w-40 bg-[#E2E8F0] rounded" />
+          <div className="h-[360px] sm:h-[440px] bg-[#E2E8F0] rounded" />
+        </div>
+        <div className="hidden lg:block lg:col-span-4 panel p-4 h-[520px] space-y-4">
+          <div className="h-5 w-36 bg-[#E2E8F0] rounded" />
+          <div className="h-24 bg-[#E2E8F0] rounded" />
+          <div className="h-12 bg-[#E2E8F0] rounded" />
+          <div className="h-28 bg-[#E2E8F0] rounded" />
+        </div>
       </div>
     </div>
   );

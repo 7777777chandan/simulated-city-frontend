@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import {
   CartesianGrid,
   Line,
@@ -10,47 +11,119 @@ import {
 } from "recharts";
 import { formatTime, getLevelInfo } from "../utils/levels";
 
-export function HistoryChart({
+const RANGES = [
+  { id: "all", label: "All (100)" },
+  { id: "60", label: "Last 60s" },
+  { id: "30", label: "Last 30s" },
+];
+
+const SERIES_META = [
+  { key: "happiness", label: "Happiness", color: "#15803D" },
+  { key: "avgPollution", label: "Avg pollution", color: "#B91C1C" },
+  { key: "avgTraffic", label: "Avg traffic", color: "#B45309" },
+  { key: "avgPower", label: "Avg power", color: "#1D4ED8" },
+];
+
+export default function HistoryChart({
   history = [],
   replayIndex = null,
   onSelectReplayIndex,
   onBackToLive,
 }) {
-  const chartData = history.map((point) => ({
-    ...point,
-    timeLabel: formatTime(point.timestamp),
-  }));
+  const [range, setRange] = useState("all");
+  const [visibleSeries, setVisibleSeries] = useState({
+    happiness: true,
+    avgPollution: true,
+    avgTraffic: false,
+    avgPower: false,
+  });
 
-  const isReplaying = replayIndex !== null && history[replayIndex];
+  const slicedHistory = useMemo(() => {
+    if (range === "all") return history;
+    const count = Number(range);
+    return history.slice(-count);
+  }, [history, range]);
+
+  const chartData = useMemo(
+    () =>
+      slicedHistory.map((point) => ({
+        ...point,
+        timeLabel: formatTime(point.timestamp),
+      })),
+    [slicedHistory]
+  );
+
+  const isReplaying = replayIndex !== null && Boolean(history[replayIndex]);
   const activeIndex = isReplaying ? replayIndex : Math.max(0, history.length - 1);
   const replayedPoint = isReplaying ? history[replayIndex] : null;
 
+  const toggleSeries = (key) => {
+    setVisibleSeries((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      // Ensure at least one series stays visible
+      if (!Object.values(next).some(Boolean)) return prev;
+      return next;
+    });
+  };
+
   return (
-    <section aria-label="Happiness and pollution history chart" className="panel p-5 space-y-4">
+    <section aria-label="Happiness and pollution history chart" className="panel p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="text-base font-semibold text-[#0F172A]">
-            Happiness and pollution over time
-          </h2>
+          <h2 className="text-base font-semibold text-[#0F172A]">City history</h2>
           {isReplaying && (
             <span className="control-radius px-2 py-0.5 text-xs font-semibold bg-[#FFFBEB] text-[#92400E] border border-[#FDE68A]">
               Past
             </span>
           )}
           <p className="text-xs text-[#475569]">
-            Last {chartData.length} readings
+            Showing {chartData.length} readings
           </p>
         </div>
 
-        <div className="flex items-center gap-4 text-xs font-semibold">
-          <span className="inline-flex items-center gap-1.5 text-[#166534]">
-            <span className="w-3 h-0.5 bg-[#15803D]" />
-            Happiness
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[#991B1B]">
-            <span className="w-3 h-0.5 bg-[#B91C1C]" />
-            Avg pollution
-          </span>
+        {/* Time range & Series toggles */}
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1" role="group" aria-label="History time range">
+            {RANGES.map((r) => (
+              <button
+                key={r.id}
+                type="button"
+                aria-pressed={range === r.id}
+                onClick={() => setRange(r.id)}
+                className={[
+                  "control-radius px-2 py-1 text-xs font-semibold border cursor-pointer",
+                  range === r.id
+                    ? "bg-[#1D4ED8] text-white border-[#1D4ED8]"
+                    : "bg-white text-[#334155] border-[#CBD5E1] hover:bg-[#EFF6FF]",
+                ].join(" ")}
+              >
+                {r.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chart series toggles">
+            {SERIES_META.map((s) => {
+              const on = visibleSeries[s.key];
+              return (
+                <button
+                  key={s.key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggleSeries(s.key)}
+                  className={[
+                    "control-radius inline-flex items-center gap-1.5 px-2 py-1 text-xs font-semibold border cursor-pointer",
+                    on
+                      ? "bg-[#F8FAFC] text-[#0F172A] border-[#94A3B8]"
+                      : "bg-white text-[#64748B] border-[#E2E8F0]",
+                  ].join(" ")}
+                >
+                  <span className="w-2.5 h-0.5" style={{ backgroundColor: s.color }} />
+                  <span>{s.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -83,14 +156,7 @@ export function HistoryChart({
             min={0}
             max={history.length - 1}
             value={activeIndex}
-            onChange={(e) => {
-              const next = Number(e.target.value);
-              if (next >= history.length - 1 && !isReplaying) {
-                onSelectReplayIndex?.(next);
-              } else {
-                onSelectReplayIndex?.(next);
-              }
-            }}
+            onChange={(e) => onSelectReplayIndex?.(Number(e.target.value))}
             className="w-full accent-[#1D4ED8] cursor-pointer"
           />
 
@@ -124,8 +190,9 @@ export function HistoryChart({
 
       <div className="h-52 w-full">
         {chartData.length < 2 ? (
-          <div className="h-full flex items-center justify-center text-xs text-[#475569]">
-            Collecting history readings...
+          <div className="h-full flex flex-col items-center justify-center text-xs text-[#475569] gap-1">
+            <p className="font-semibold text-[#334155]">No history points yet</p>
+            <p>Readings appear automatically every few seconds while the server runs.</p>
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -155,30 +222,26 @@ export function HistoryChart({
               />
               {isReplaying && (
                 <ReferenceLine
-                  x={chartData[replayIndex]?.timeLabel}
+                  x={formatTime(replayedPoint.timestamp)}
                   stroke="#1D4ED8"
                   strokeWidth={2}
                   strokeDasharray="4 4"
                 />
               )}
-              <Line
-                type="monotone"
-                dataKey="happiness"
-                name="Happiness"
-                stroke="#15803D"
-                strokeWidth={2}
-                dot={false}
-                isAnimationActive={false}
-              />
-              <Line
-                type="monotone"
-                dataKey="avgPollution"
-                name="Avg pollution"
-                stroke="#B91C1C"
-                strokeWidth={2}
-                dot={false}
-                isAnimationActive={false}
-              />
+              {SERIES_META.map((s) =>
+                visibleSeries[s.key] ? (
+                  <Line
+                    key={s.key}
+                    type="monotone"
+                    dataKey={s.key}
+                    name={s.label}
+                    stroke={s.color}
+                    strokeWidth={2}
+                    dot={false}
+                    isAnimationActive={false}
+                  />
+                ) : null
+              )}
             </LineChart>
           </ResponsiveContainer>
         )}

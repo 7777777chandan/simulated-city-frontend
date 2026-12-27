@@ -1,7 +1,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { DISTRICT_CENTERS, zRiver } from "./WorldTerrain";
+import { DISTRICT_CENTERS, zRiver } from "./worldConstants";
 import { SHARED_MATS } from "./palette";
 
 // Main outer road loop waypoints (x = ±7.8, z = ±7.8)
