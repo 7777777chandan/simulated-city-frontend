@@ -2,7 +2,9 @@
 
 **CityPulse** is a real-time simulated city monitoring and management dashboard ("a living city at night") built with React, Vite, Tailwind CSS, Motion (`framer-motion`), Recharts, Lucide icons, and Sonner.
 
-> **Live Demo:** _Pending Phase 5 deployment (Render backend + Vercel frontend)_
+> **Live Demo:** [citypulse-delta-beryl.vercel.app](https://citypulse-delta-beryl.vercel.app)  
+> **Backend API:** [citypulse-api-5l8g.onrender.com/api/city](https://citypulse-api-5l8g.onrender.com/api/city)  
+> *(Note: The free Render server sleeps when idle, restarts the simulated city on wake-up, and is shared by all visitors.)*
 
 ---
 
