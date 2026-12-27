@@ -25,6 +25,7 @@ export function DistrictControls({
             <button
               key={f.id}
               type="button"
+              aria-pressed={active}
               onClick={() => onFilterChange(f.id)}
               className={[
                 "control-radius px-2.5 py-1 text-xs font-semibold border transition-colors cursor-pointer",

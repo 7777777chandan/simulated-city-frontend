@@ -13,7 +13,7 @@ This document is an honest record of how AI tools were used while building **Cit
 - **Connectors & Tools Used:**
   - **GitHub plugin (`github`):** Cloned the starter and target repositories, committed, and pushed.
   - **Vercel MCP (`vercel-plugin`):** Linked the GitHub repository to Vercel (`citypulse`), configured `VITE_API_URL`, and deployed production.
-  - **Browser Subagent (`browser`):** Tested the live application across `1440×900` desktop and `390×844` mobile viewports, verified 3D rendering, actions, alert/log fly-to, `Past` history replay, and captured screenshots.
+  - **Browser Subagent (`browser`) & Headless Chrome:** Tested every button, filter/sort control, 3D camera drag/zoom/fly-to, alert & Event Log focus, `Past` history replay, lost connection & restart recovery, keyboard `Tab`/`Enter`/`Escape`, `prefers-reduced-motion: reduce`, and `390×844` mobile layout, capturing the screenshots in `docs/screenshots/`.
 
 ## 3D Assets
 - All 3D geometry (terrain, soil edges, river, bridges, buildings, vehicles, trees, wind turbines, cranes, clouds, riverboat) is procedurally generated in code using `three` primitives, extruded bevelled shapes, and `BufferGeometryUtils.mergeGeometries`. No external paid or copyrighted 3D models were used.
