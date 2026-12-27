@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Toaster, toast } from "sonner";
 import { postDistrictAction } from "./api/cityApi";
-import { CityMap } from "./components/CityMap";
+import { City3DWrapper } from "./components/City3DWrapper";
 import { CitySummary } from "./components/CitySummary";
 import { ConnectionBanner } from "./components/ConnectionBanner";
 import { DistrictCard } from "./components/DistrictCard";
@@ -29,6 +29,7 @@ export default function App() {
 
   const [pendingActions, setPendingActions] = useState({});
   const [highlightedActions, setHighlightedActions] = useState({});
+  const [actionCue, setActionCue] = useState(null);
   const [filter, setFilter] = useState("all");
   const [sortBy, setSortBy] = useState("default");
   const [selectedDistrictId, setSelectedDistrictId] = useState(null);
@@ -91,6 +92,8 @@ export default function App() {
       try {
         const result = await postDistrictAction(districtId, action);
         toast.success(result.message || "Action completed");
+        // Play 3D action animation only after server confirms success
+        setActionCue({ id: Date.now(), districtId, action });
         triggerHighlight(districtId, action);
         refreshNow();
         refreshEventsNow();
@@ -151,22 +154,20 @@ export default function App() {
           <LoadingSkeleton isWakingUp={isWakingUp} />
         ) : (
           <div className="space-y-5">
-            {/* Top row: balanced 3-column architectural layout */}
+            {/* Hero 3D city taking most of the first screen, paired with Summary + Event log */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-              <div className="lg:col-span-4 flex flex-col">
-                <CitySummary summary={city?.summary} districts={city?.districts} />
-              </div>
-
-              <div className="lg:col-span-5 flex flex-col">
-                <CityMap
+              <div className="lg:col-span-8 flex flex-col">
+                <City3DWrapper
                   districts={city?.districts}
                   highlightedActions={highlightedActions}
                   selectedDistrictId={selectedDistrictId}
                   onSelectDistrict={setSelectedDistrictId}
+                  actionCue={actionCue}
                 />
               </div>
 
-              <div className="lg:col-span-3 flex flex-col">
+              <div className="lg:col-span-4 flex flex-col gap-5">
+                <CitySummary summary={city?.summary} districts={city?.districts} />
                 <EventLog events={events} />
               </div>
             </div>
@@ -181,7 +182,7 @@ export default function App() {
               totalCount={city?.districts?.length || 0}
             />
 
-            {/* 4 District Cards */}
+            {/* 4 District Cards (keyboard & screen reader route) */}
             {visibleDistricts.length === 0 ? (
               <div className="panel p-8 text-center text-sm text-[#475569]">
                 No districts match the selected filter.
