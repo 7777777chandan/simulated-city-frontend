@@ -3,18 +3,22 @@
 This document is an honest record of how AI tools were used while building **CityPulse**.
 
 ## Tools & Models Used
-- **Prompt Drafting:** The project prompt and requirements checklist were drafted with **Claude**.
-- **Coding, Testing & Verification Assistant:** **Antigravity** (powered by **Gemini**) was used to:
-  - Read and verify `README.md` and `server/index.js` as the API source of truth.
-  - Scaffold the `client/` React + Vite + Tailwind CSS application.
-  - Write the API client (`client/src/api/cityApi.js`), custom polling/events/history hooks, isometric SVG map, Motion animations, Recharts history chart, and UI components.
-  - Write `README.md`, `AI_USE.md`, and `EXPLAIN.md`.
+- **Prompt Drafting:** The initial project prompts, redesign guidelines, and overnight improvement specifications were drafted with **Claude**.
+  - **Coding, 3D Modelling & Verification Assistant:** **Antigravity** (powered by **Gemini**) was used to:
+    - Read `README.md` and `server/index.js` as the API source of truth (never modifying `server/`).
+    - Build and redesign the `client/` React + Vite + Tailwind CSS application as a daylight architect's scale-model control room.
+    - Author the procedural 3D city (`three`, `@react-three/fiber`, `@react-three/drei`) with `AgX` tone mapping, `PCFSoftShadowMap`, 3-tier quality modes (`High`/`Medium`/`Low`), fixed-seed domain-warped layered island (`noise.js`), bevel/extrude/lathe/tube infrastructure (`ElevatedMetro`, bridges, power plant, hospital, fire station, water tower, treatment plant, port), custom Gerstner water shader (`waterSystem.js`), instanced foliage (`FoliageSystem.jsx`), and raymarched volumetric clouds (`AtmosphereSystem.jsx`).
+    - Implement telemetry tracking (`useSessionTelemetry`), rule-based Advisor (`advisor.js`), `Ctrl+K` Command Palette, Notification Drawer, `Past` history replay, Mayor Challenge, automated `node --test` suite (`11/11`), and multi-width responsive layouts.
+    - Author `README.md`, `AI_USE.md`, `EXPLAIN.md`, `PROGRESS.md`, and `MORNING_REPORT.md`.
 - **Connectors & Tools Used:**
-  - **GitHub plugin (`github`):** Cloned the starter and target repositories, committed, and pushed to `main`.
-  - **Vercel MCP (`vercel-plugin`):** Linked the GitHub repository to Vercel (`citypulse`), configured `VITE_API_URL`, and triggered the production deployment.
-  - **Image Generation (`generate_image`):** Created the Phase 1 visual design preview before coding.
-  - **Browser Subagent (`browser`):** Ran live end-to-end tests against both the local dev environment and the live Vercel + Render deployment, including chaos mode, server stop/restart, keyboard navigation, and screenshot capture.
+  - **GitHub plugin (`github`):** Cloned repositories, created branches (`redesign`, `overnight`, `graphics`), committed, and pushed.
+  - **Vercel MCP (`vercel-plugin`):** Linked the repository to Vercel (`citypulse`), configured `VITE_API_URL`, and deployed `main`.
+  - **Browser Subagent (`browser`) & Playwright / Headless Chromium:** Tested interactions, keyboard navigation, lost-connection states, `prefers-reduced-motion: reduce`, WebGL fallback, quality modes, server actions, and captured screenshots at `1440×900`, `768×1024`, and `390×844`.
+
+## 3D & Media Assets
+- All 3D geometry and shaders are procedurally built in code using `three` (`ExtrudeGeometry`, `LatheGeometry`, `TubeGeometry`, `InstancedMesh`, `ShaderMaterial`, and `BufferGeometryUtils.mergeGeometries`).
+- Sound cues use the browser's built-in Web Audio API (no external audio files).
+- No external paid or copyrighted models, images, or libraries were added.
 
 ## Human Oversight
-- The project was built in phases (Plan -> Core -> Map & Bonus -> Testing & Docs -> Deployment), with visual review and approval between each phase.
-- `server/` was never modified.
+- Early phases were visually reviewed and approved by the user; the `overnight` and `graphics` branches keep all changes isolated from `main` until human review and merge approval.

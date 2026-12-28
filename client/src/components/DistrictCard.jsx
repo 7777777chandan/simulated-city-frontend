@@ -1,222 +1,200 @@
-import { motion, useReducedMotion } from "framer-motion";
-import {
-  AlertTriangle,
-  Bus,
-  Car,
-  CloudFog,
-  Loader2,
-  Maximize2,
-  Power,
-  Trees,
-  Zap,
-  ZapOff,
-} from "lucide-react";
+import { AlertTriangle, Bus, Loader2, Power, Trees, ZapOff } from "lucide-react";
 import { useEffect, useState } from "react";
-import { formatDuration, getLevelInfo } from "../utils/levels";
-import { AnimatedNumber } from "./AnimatedNumber";
+import { getDistrictAdvice } from "../utils/advisor";
+import { formatDuration, getActionExplanation } from "../utils/levels";
+import { MetricBar } from "./MetricBar";
 
 export function DistrictCard({
   district,
+  stats,
   isHighlighted,
   isConnectionLost,
+  isReplaying = false,
   pendingAction,
   onAction,
   onSelect,
+  compact = false,
 }) {
   const [now, setNow] = useState(() => Date.now());
-  const prefersReducedMotion = useReducedMotion();
+  const [previewAction, setPreviewAction] = useState(null);
 
   useEffect(() => {
     if (!district.activeEvent) return undefined;
-    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [district.activeEvent]);
 
   const { id, name, traffic, power, pollution, powerOn, activeEvent } = district;
   const isBusy = Boolean(pendingAction);
-  const actionsDisabled = isBusy || isConnectionLost;
-
-  const metrics = [
-    { key: "traffic", label: "Traffic", value: traffic, icon: Car },
-    { key: "power", label: "Power", value: power, icon: Zap },
-    { key: "pollution", label: "Pollution", value: pollution, icon: CloudFog },
-  ];
-
+  const actionsDisabled = isBusy || isConnectionLost || isReplaying;
+  const advice = getDistrictAdvice(district);
   const isJam = activeEvent?.type === "TRAFFIC_JAM";
 
   return (
-    <motion.article
+    <article
       aria-label={`${name} district`}
-      whileHover={prefersReducedMotion ? undefined : { y: -3 }}
-      transition={{ type: "spring", stiffness: 320, damping: 24 }}
       className={[
-        "glass-panel rounded-2xl p-5 flex flex-col justify-between gap-4 transition-colors duration-300 relative overflow-hidden",
-        !powerOn ? "bg-slate-950/90 border-slate-800/70 saturate-50 brightness-75" : "",
-        isHighlighted
-          ? "ring-2 ring-cyan-400 shadow-[0_0_28px_rgba(34,211,238,0.35)] border-cyan-400/60"
-          : "",
-        activeEvent && !isHighlighted
-          ? isJam
-            ? "border-amber-400/50 shadow-[0_0_20px_rgba(251,191,36,0.12)]"
-            : "border-rose-400/50 shadow-[0_0_20px_rgba(248,113,113,0.12)]"
-          : "",
+        "panel flex flex-col justify-between gap-3 transition-colors",
+        compact ? "p-3.5" : "p-4 sm:p-5",
+        !powerOn ? "bg-[#E2E8F0] border-[#94A3B8]" : "",
+        isHighlighted ? "border-2 border-[#1D4ED8]" : "",
       ].join(" ")}
     >
-      {/* Header row */}
+      {/* Header */}
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
             <button
               type="button"
               onClick={() => onSelect(id)}
-              className="text-base font-bold text-white hover:text-cyan-300 transition-colors text-left cursor-pointer"
+              className="text-base font-semibold text-[#0F172A] hover:text-[#1D4ED8] text-left cursor-pointer"
             >
               {name}
             </button>
             {!powerOn && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                <ZapOff className="w-3 h-3 text-slate-400" />
+              <span className="control-radius inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 bg-[#CBD5E1] text-[#1E293B] border border-[#94A3B8]">
+                <ZapOff className="w-3 h-3" />
                 Power off
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-400 mt-0.5">
-            ID: <span className="font-mono-num">{id}</span>
-          </p>
         </div>
 
         <button
           type="button"
           onClick={() => onSelect(id)}
-          aria-label={`Open ${name} details`}
-          title="View district details"
-          className="p-1.5 rounded-lg bg-slate-900/70 hover:bg-slate-800 text-slate-400 hover:text-cyan-300 border border-slate-800 transition-colors shrink-0 cursor-pointer"
+          className="control-radius min-h-[36px] sm:min-h-0 text-xs font-semibold text-[#1D4ED8] hover:bg-[#EFF6FF] active:bg-[#DBEAFE] px-2.5 py-1 border border-[#CBD5E1] shrink-0 cursor-pointer"
         >
-          <Maximize2 className="w-3.5 h-3.5" />
+          Details
         </button>
       </div>
 
-      {/* Active Event Pill */}
+      {/* Clickable Active Event */}
       {activeEvent && (
-        <div
-          role="status"
-          className={[
-            "inline-flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border",
+        <button
+          type="button"
+          onClick={() => onSelect(id)}
+          className="control-radius w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-semibold border text-left cursor-pointer"
+          style={
             isJam
-              ? "bg-amber-500/15 text-amber-300 border-amber-500/40"
-              : "bg-rose-500/15 text-rose-300 border-rose-500/40",
-          ].join(" ")}
+              ? { backgroundColor: "#FFFBEB", color: "#92400E", borderColor: "#FDE68A" }
+              : { backgroundColor: "#FEF2F2", color: "#991B1B", borderColor: "#FECACA" }
+          }
         >
           <span className="inline-flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-            {isJam ? "Traffic Jam" : "Power Outage"}
+            {isJam ? "Traffic jam" : "Power outage"}
           </span>
-          <span className="font-mono-num opacity-95">
-            {formatDuration(activeEvent.startedAt, now)}
-          </span>
-        </div>
+          <span className="tabular-nums">{formatDuration(activeEvent.startedAt, now)}</span>
+        </button>
       )}
 
-      {/* Metric bars */}
-      <div className="space-y-3">
-        {metrics.map(({ key, label, value, icon: Icon }) => {
-          const level = getLevelInfo(value);
-          return (
-            <div key={key} className="space-y-1">
-              <div className="flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5 text-slate-300 font-medium">
-                  <Icon className="w-3.5 h-3.5" style={{ color: level.color }} />
-                  {label}
-                </span>
-                <span className="flex items-center gap-2 font-mono-num">
-                  <span
-                    className="text-[10px] font-semibold px-1.5 py-0.2 rounded border"
-                    style={{
-                      color: level.color,
-                      borderColor: `${level.color}44`,
-                      backgroundColor: `${level.color}18`,
-                    }}
-                  >
-                    {level.label}
-                  </span>
-                  <span className="text-slate-100 font-semibold w-7 text-right">
-                    <AnimatedNumber value={value} />
-                  </span>
-                </span>
-              </div>
-              <div className="h-2 rounded-full bg-slate-800/90 overflow-hidden">
-                <div
-                  className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${Math.max(0, Math.min(100, value))}%`,
-                    backgroundColor: level.color,
-                  }}
-                />
-              </div>
-            </div>
-          );
-        })}
+      {/* Metrics with 40/70 marks, icons, delta, and session min/max */}
+      <div className={compact ? "space-y-2" : "space-y-2.5"}>
+        <MetricBar
+          metricKey="traffic"
+          value={traffic}
+          delta={stats?.deltas?.traffic}
+          minVal={stats?.min?.traffic}
+          maxVal={stats?.max?.traffic}
+          compact={compact}
+        />
+        <MetricBar
+          metricKey="power"
+          value={power}
+          delta={stats?.deltas?.power}
+          minVal={stats?.min?.power}
+          maxVal={stats?.max?.power}
+          compact={compact}
+        />
+        <MetricBar
+          metricKey="pollution"
+          value={pollution}
+          delta={stats?.deltas?.pollution}
+          minVal={stats?.min?.pollution}
+          maxVal={stats?.max?.pollution}
+          compact={compact}
+        />
       </div>
 
-      {/* Action buttons — stacked icon + label so text never truncates */}
-      <div className="space-y-1.5 pt-1">
-        <div className="grid grid-cols-3 gap-2">
+      {/* Advisor 1-line note */}
+      {advice?.action && (
+        <p className="text-[11px] text-[#334155] bg-[#F8FAFC] border border-[#E2E8F0] control-radius px-2.5 py-1.5 leading-snug">
+          <strong className="text-[#0F172A]">Tip:</strong> {advice.reason}
+        </p>
+      )}
+
+      {/* Actions + pre-action server explanation */}
+      <div className="space-y-2 pt-1 border-t border-[#E2E8F0]">
+        <div
+          className="grid grid-cols-3 gap-2 pt-2"
+          onMouseLeave={() => setPreviewAction(null)}
+        >
           <button
             type="button"
             disabled={actionsDisabled}
+            title={getActionExplanation("add_bus", powerOn)}
+            onMouseEnter={() => setPreviewAction("add_bus")}
+            onFocus={() => setPreviewAction("add_bus")}
+            onBlur={() => setPreviewAction(null)}
             onClick={() => onAction(id, "add_bus")}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/30 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="control-radius min-h-[44px] sm:min-h-[40px] flex flex-col items-center justify-center gap-1 px-1.5 py-2 text-xs font-semibold bg-[#1D4ED8] hover:bg-[#1E40AF] active:bg-[#1E3A8A] text-white disabled:bg-[#94A3B8] disabled:text-[#F8FAFC] disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             {pendingAction === "add_bus" ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
             ) : (
               <Bus className="w-3.5 h-3.5 shrink-0" />
             )}
-            <span>Add Bus</span>
+            <span>Add bus</span>
           </button>
 
           <button
             type="button"
             disabled={actionsDisabled || !powerOn}
-            title={!powerOn ? `Disabled: ${name} has no power` : "Reduce pollution by 15"}
+            title={getActionExplanation("plant_trees", powerOn)}
+            onMouseEnter={() => setPreviewAction("plant_trees")}
+            onFocus={() => setPreviewAction("plant_trees")}
+            onBlur={() => setPreviewAction(null)}
             onClick={() => onAction(id, "plant_trees")}
-            className="flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/30 disabled:opacity-45 disabled:cursor-not-allowed transition-colors cursor-pointer"
+            className="control-radius min-h-[44px] sm:min-h-[40px] flex flex-col items-center justify-center gap-1 px-1.5 py-2 text-xs font-semibold bg-white hover:bg-[#EFF6FF] active:bg-[#DBEAFE] text-[#1D4ED8] border border-[#1D4ED8] disabled:border-[#CBD5E1] disabled:bg-[#F1F5F9] disabled:text-[#64748B] disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             {pendingAction === "plant_trees" ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
             ) : (
               <Trees className="w-3.5 h-3.5 shrink-0" />
             )}
-            <span>Plant Trees</span>
+            <span>Plant trees</span>
           </button>
 
           <button
             type="button"
             disabled={actionsDisabled}
+            title={getActionExplanation("toggle_power", powerOn)}
+            onMouseEnter={() => setPreviewAction("toggle_power")}
+            onFocus={() => setPreviewAction("toggle_power")}
+            onBlur={() => setPreviewAction(null)}
             onClick={() => onAction(id, "toggle_power")}
-            className={[
-              "flex flex-col items-center justify-center gap-1 rounded-xl px-1.5 py-2 text-[11px] font-semibold border disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer",
-              powerOn
-                ? "bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border-amber-500/30"
-                : "bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 border-violet-400/40",
-            ].join(" ")}
+            className="control-radius min-h-[44px] sm:min-h-[40px] flex flex-col items-center justify-center gap-1 px-1.5 py-2 text-xs font-semibold bg-white hover:bg-[#EFF6FF] active:bg-[#DBEAFE] text-[#1D4ED8] border border-[#1D4ED8] disabled:border-[#CBD5E1] disabled:bg-[#F1F5F9] disabled:text-[#64748B] disabled:cursor-not-allowed transition-colors cursor-pointer"
           >
             {pendingAction === "toggle_power" ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
             ) : (
               <Power className="w-3.5 h-3.5 shrink-0" />
             )}
-            <span>{powerOn ? "Power Off" : "Restore"}</span>
+            <span>{powerOn ? "Power off" : "Power on"}</span>
           </button>
         </div>
 
-        {!powerOn && (
-          <p className="text-[11px] text-slate-400">
-            Plant Trees disabled: district has no power.
-          </p>
-        )}
+        <p className="text-xs text-[#334155] min-h-[2rem] leading-snug">
+          {isReplaying
+            ? "Actions disabled while viewing Past history."
+            : previewAction
+            ? getActionExplanation(previewAction, powerOn)
+            : !powerOn
+            ? "Plant trees disabled: district has no power."
+            : "Hover or focus an action to see its effect."}
+        </p>
       </div>
-    </motion.article>
+    </article>
   );
 }
