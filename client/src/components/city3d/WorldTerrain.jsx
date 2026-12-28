@@ -1,6 +1,13 @@
 import { useMemo } from "react";
 import * as THREE from "three";
-import { makeBox, makeCylinder, mergeStaticGeometries } from "./geometryHelpers";
+import {
+  createArchTube,
+  createCatenaryTube,
+  createLathe,
+  makeBox,
+  makeCylinder,
+  mergeStaticGeometries,
+} from "./geometryHelpers";
 import {
   CITY_ISLAND_SEED,
   domainWarpFbm,
@@ -277,6 +284,98 @@ function Bridge({ x }) {
   );
 }
 
+function ArchedBridge({ x = 0, detailLevel = "high" }) {
+  const cz = zRiver(x);
+  const { archGeom, trimGeom } = useMemo(() => {
+    const segs = detailLevel === "low" ? 10 : 18;
+    const parts = [
+      createArchTube([-0.6, 0.18, -1.45], [-0.6, 0.18, 1.45], 0.68, 0.055, segs, 6),
+      createArchTube([0.6, 0.18, -1.45], [0.6, 0.18, 1.45], 0.68, 0.055, segs, 6),
+    ];
+    // Vertical spandrel hangers from arch to deck
+    for (const sz of [-0.9, -0.45, 0, 0.45, 0.9]) {
+      const t = (sz + 1.45) / 2.9;
+      const archY = 0.18 + 4 * 0.68 * t * (1 - t);
+      const h = Math.max(0.05, archY - 0.18);
+      parts.push(makeBox(0.04, h, 0.04, -0.6, 0.18 + h / 2, sz));
+      parts.push(makeBox(0.04, h, 0.04, 0.6, 0.18 + h / 2, sz));
+    }
+    const trims = [
+      makeBox(1.42, 0.14, 0.32, 0, 0.02, -1.42),
+      makeBox(1.42, 0.14, 0.32, 0, 0.02, 1.42),
+      makeBox(0.08, 0.14, 3.02, -0.62, 0.28, 0),
+      makeBox(0.08, 0.14, 3.02, 0.62, 0.28, 0),
+    ];
+    return {
+      archGeom: mergeStaticGeometries(parts),
+      trimGeom: mergeStaticGeometries(trims),
+    };
+  }, [detailLevel]);
+
+  return (
+    <group position={[x, 0, cz]}>
+      <mesh position={[0, 0.16, 0]} material={SHARED_MATS.bridgeStone} castShadow receiveShadow>
+        <boxGeometry args={[1.34, 0.12, 3.08]} />
+      </mesh>
+      <mesh position={[0, 0.225, 0]} material={SHARED_MATS.asphalt} receiveShadow>
+        <boxGeometry args={[0.98, 0.02, 3.09]} />
+      </mesh>
+      <mesh geometry={trimGeom} material={SHARED_MATS.bridgeStone} castShadow receiveShadow />
+      <mesh geometry={archGeom} material={SHARED_MATS.coral} castShadow />
+    </group>
+  );
+}
+
+function SuspensionBridge({ x = 7.8, detailLevel = "high" }) {
+  const cz = zRiver(x);
+  const { towerGeom, cableGeom } = useMemo(() => {
+    const segs = detailLevel === "low" ? 10 : 18;
+    const towers = [];
+    for (const tz of [-0.95, 0.95]) {
+      // Twin tapered pylon legs + 2 crossbeams
+      towers.push(makeCylinder(0.055, 0.08, 1.38, 8, -0.62, 0.72, tz));
+      towers.push(makeCylinder(0.055, 0.08, 1.38, 8, 0.62, 0.72, tz));
+      towers.push(makeBox(1.32, 0.07, 0.08, 0, 1.28, tz));
+      towers.push(makeBox(1.26, 0.06, 0.06, 0, 0.85, tz));
+    }
+
+    const cables = [];
+    for (const cx of [-0.62, 0.62]) {
+      // Main span + anchor spans
+      cables.push(createCatenaryTube([cx, 1.36, -0.95], [cx, 1.36, 0.95], 0.34, 0.026, segs, 6));
+      cables.push(createCatenaryTube([cx, 0.24, -1.52], [cx, 1.36, -0.95], 0.06, 0.022, 10, 5));
+      cables.push(createCatenaryTube([cx, 1.36, 0.95], [cx, 0.24, 1.52], 0.06, 0.022, 10, 5));
+      // Vertical suspender hangers
+      if (detailLevel !== "low") {
+        for (const sz of [-0.65, -0.32, 0, 0.32, 0.65]) {
+          const t = (sz + 0.95) / 1.9;
+          const cableY = 1.36 - 4 * 0.34 * t * (1 - t);
+          const h = Math.max(0.08, cableY - 0.22);
+          cables.push(makeBox(0.018, h, 0.018, cx, 0.22 + h / 2, sz));
+        }
+      }
+    }
+
+    return {
+      towerGeom: mergeStaticGeometries(towers),
+      cableGeom: mergeStaticGeometries(cables),
+    };
+  }, [detailLevel]);
+
+  return (
+    <group position={[x, 0, cz]}>
+      <mesh position={[0, 0.16, 0]} material={SHARED_MATS.bridgeStone} castShadow receiveShadow>
+        <boxGeometry args={[1.34, 0.12, 3.08]} />
+      </mesh>
+      <mesh position={[0, 0.225, 0]} material={SHARED_MATS.asphalt} receiveShadow>
+        <boxGeometry args={[0.98, 0.02, 3.09]} />
+      </mesh>
+      <mesh geometry={towerGeom} material={SHARED_MATS.slateBlue} castShadow />
+      <mesh geometry={cableGeom} material={SHARED_MATS.metalDark} castShadow />
+    </group>
+  );
+}
+
 export function WorldTerrain({
   waterMaterialRef,
   lampBulbsRef,
@@ -367,6 +466,43 @@ export function WorldTerrain({
     ];
     for (const [lx, lz] of lampPositions) {
       poles.push(makeCylinder(0.035, 0.045, 0.85, 6, lx, 0.52, lz));
+      if (detailLevel !== "low") {
+        const cap = createLathe(
+          [
+            [0.01, 0.07],
+            [0.1, 0.04],
+            [0.12, 0.0],
+          ],
+          8
+        );
+        cap.translate(lx, 0.96, lz);
+        poles.push(cap);
+      }
+    }
+
+    // Recessed storm drains along road gutters
+    const drainCoords = [
+      [-6.2, -7.32], [-2.2, -7.32], [2.2, -7.32], [6.2, -7.32],
+      [-6.2, 7.32], [-2.2, 7.32], [2.2, 7.32], [6.2, 7.32],
+      [-6.2, -2.42], [2.2, -2.42], [-6.2, 2.42], [2.2, 2.42],
+    ];
+    for (const [dx, dz] of drainCoords) {
+      poles.push(makeBox(0.32, 0.018, 0.14, dx, 0.088, dz));
+    }
+
+    // Cross-river high-voltage transmission pylons & sagging wires (Industrial -> North Grid)
+    const pylonCoords = [
+      [-1.55, 2.68],
+      [-1.55, -2.68],
+    ];
+    for (const [px, pz] of pylonCoords) {
+      poles.push(makeCylinder(0.05, 0.11, 1.95, 4, px, 1.04, pz));
+      poles.push(makeBox(0.76, 0.045, 0.05, px, 1.82, pz));
+      poles.push(makeBox(0.54, 0.04, 0.045, px, 1.52, pz));
+    }
+    const wireSegs = detailLevel === "low" ? 8 : 14;
+    for (const wx of [-1.88, -1.55, -1.22]) {
+      poles.push(createCatenaryTube([wx, 1.82, 2.68], [wx, 1.82, -2.68], 0.32, 0.013, wireSegs, 4));
     }
 
     const trafficJunctions = [
@@ -390,7 +526,7 @@ export function WorldTerrain({
       trafficHeads: trafficJunctions,
       lampPositions,
     };
-  }, []);
+  }, [detailLevel]);
 
   return (
     <group>
@@ -424,12 +560,12 @@ export function WorldTerrain({
         />
       </mesh>
 
-      {/* 3 Bridges spanning the winding river */}
+      {/* 3 Bridges spanning the winding river: Beam, Arched, Suspension */}
       <Bridge x={-7.8} />
-      <Bridge x={0} />
-      <Bridge x={7.8} />
+      <ArchedBridge x={0} detailLevel={detailLevel} />
+      <SuspensionBridge x={7.8} detailLevel={detailLevel} />
 
-      {/* Roads, markings, pavements, poles */}
+      {/* Roads, markings, pavements, poles, storm drains, pylons & wires */}
       <mesh geometry={roadGeom} material={SHARED_MATS.asphalt} receiveShadow />
       <mesh geometry={markingGeom} material={SHARED_MATS.laneWhite} />
       <mesh geometry={pavementGeom} material={SHARED_MATS.pavement} receiveShadow />

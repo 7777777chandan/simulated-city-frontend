@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { getLevelInfo } from "../utils/levels";
 import { CityLife } from "./city3d/CityLife";
 import { CommercialDistrict } from "./city3d/CommercialDistrict";
+import { ElevatedMetro } from "./city3d/ElevatedMetro";
 import { GreenDistrict } from "./city3d/GreenDistrict";
 import { IndustrialDistrict } from "./city3d/IndustrialDistrict";
 import { PALETTE } from "./city3d/palette";
@@ -444,6 +445,12 @@ export default function City3DCanvas({
       />
 
       <WorldTerrain powerShare={avgPower} detailLevel={effectiveDetail} />
+      <ElevatedMetro
+        powerOn={com?.powerOn ?? true}
+        isEvening={isEvening}
+        reducedMotion={reducedMotion}
+        detailLevel={effectiveDetail}
+      />
 
       <CityLife
         districtsRef={districtsRef}

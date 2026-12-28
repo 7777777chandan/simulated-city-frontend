@@ -83,3 +83,46 @@ export function makeCylinder(rt, rb, h, segs, x = 0, y = 0, z = 0, rx = 0, rz = 
   g.translate(x, y, z);
   return g;
 }
+
+/**
+ * Creates a lathed 3D profile from [radius, y] control points.
+ */
+export function createLathe(points, segments = 14) {
+  const vecs = points.map(([r, y]) => new THREE.Vector2(r, y));
+  return new THREE.LatheGeometry(vecs, segments);
+}
+
+/**
+ * Creates a sagging catenary cable/wire TubeGeometry between two 3D points.
+ */
+export function createCatenaryTube(start, end, sag = 0.2, radius = 0.014, tubularSegments = 14, radialSegments = 5) {
+  const pts = [];
+  const a = new THREE.Vector3(...start);
+  const b = new THREE.Vector3(...end);
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6;
+    const p = new THREE.Vector3().lerpVectors(a, b, t);
+    p.y -= 4 * sag * t * (1 - t);
+    pts.push(p);
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  return new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+}
+
+/**
+ * Creates a parabolic arch TubeGeometry between two 3D points with peak rise.
+ */
+export function createArchTube(start, end, rise = 0.55, radius = 0.045, tubularSegments = 16, radialSegments = 6) {
+  const pts = [];
+  const a = new THREE.Vector3(...start);
+  const b = new THREE.Vector3(...end);
+  for (let i = 0; i <= 8; i++) {
+    const t = i / 8;
+    const p = new THREE.Vector3().lerpVectors(a, b, t);
+    p.y += 4 * rise * t * (1 - t);
+    pts.push(p);
+  }
+  const curve = new THREE.CatmullRomCurve3(pts);
+  return new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+}
+

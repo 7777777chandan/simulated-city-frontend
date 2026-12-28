@@ -1,5 +1,12 @@
 import { useMemo } from "react";
-import { createBevelBox, createGableRoof, makeBox, makeCylinder, mergeStaticGeometries } from "./geometryHelpers";
+import {
+  createBevelBox,
+  createGableRoof,
+  createLathe,
+  makeBox,
+  makeCylinder,
+  mergeStaticGeometries,
+} from "./geometryHelpers";
 import { PALETTE, SHARED_MATS } from "./palette";
 
 const HOUSES = [
@@ -19,10 +26,19 @@ export function ResidentialDistrict({
 }) {
   const litShare = powerOn ? Math.max(0.2, power / 100) : 0;
 
-  // Merged static fences, bikes, and garden bases for high performance
-  const { fenceGeom, bikeGeom, houseBoxGeom, roofTerracotta, roofCoral, roofMustard, roofSlate } = useMemo(() => {
+  // Merged static fences, bikes, water tower, and garden bases for high performance
+  const {
+    fenceGeom,
+    bikeGeom,
+    waterTowerLegGeom,
+    waterTowerTankGeom,
+    houseBoxGeom,
+    roofTerracotta,
+    roofCoral,
+    roofMustard,
+    roofSlate,
+  } = useMemo(() => {
     const fences = [];
-    // House front/side picket fences
     const fenceSegments = [
       [-2.75, -0.75, 0.95, 0],
       [-1.45, -0.75, 0.95, 0],
@@ -30,13 +46,11 @@ export function ResidentialDistrict({
       [-1.45, 0.68, 0.95, 0],
       [-0.35, -1.35, 1.35, Math.PI / 2],
       [-0.35, 0.05, 1.35, Math.PI / 2],
-      // Playground perimeter fence
       [0.35, 0.75, 1.3, 0],
       [1.0, 1.4, 1.3, Math.PI / 2],
     ];
     for (const [fx, fz, len, rot] of fenceSegments) {
       fences.push(makeBox(len, 0.14, 0.04, fx, 0.07, fz, rot));
-      // Fence posts
       const posts = 4;
       for (let p = 0; p < posts; p++) {
         const offset = -len / 2 + (p / (posts - 1)) * len;
@@ -46,7 +60,6 @@ export function ResidentialDistrict({
       }
     }
 
-    // Parked bikes near the school & apartment block
     const bikes = [];
     const bikeCoords = [
       [1.55, 0.35, 0.2],
@@ -55,7 +68,6 @@ export function ResidentialDistrict({
       [0.45, -0.55, 0],
       [0.62, -0.55, 0.1],
     ];
-    // Bike rack bars
     bikes.push(makeBox(0.5, 0.04, 0.12, 1.72, 0.02, 0.35));
     bikes.push(makeBox(0.36, 0.04, 0.12, 0.53, 0.02, -0.55));
     for (const [bx, bz, bry] of bikeCoords) {
@@ -64,9 +76,34 @@ export function ResidentialDistrict({
       bikes.push(makeBox(0.11, 0.05, 0.02, bx, 0.09, bz, bry));
     }
 
+    // Water tower legs + riser pipe
+    const wtLegs = [
+      makeCylinder(0.035, 0.045, 0.95, 6, 0, 0.48, 0), // central riser
+      makeCylinder(0.022, 0.028, 0.96, 6, -0.16, 0.48, -0.16, 0.08, -0.08),
+      makeCylinder(0.022, 0.028, 0.96, 6, 0.16, 0.48, -0.16, 0.08, 0.08),
+      makeCylinder(0.022, 0.028, 0.96, 6, -0.16, 0.48, 0.16, -0.08, -0.08),
+      makeCylinder(0.022, 0.028, 0.96, 6, 0.16, 0.48, 0.16, -0.08, 0.08),
+      makeBox(0.32, 0.025, 0.32, 0, 0.55, 0),
+    ];
+
+    // Lathed water tower vessel
+    const wtTank = createLathe(
+      [
+        [0.01, 0.88],
+        [0.24, 0.94],
+        [0.28, 1.08],
+        [0.28, 1.28],
+        [0.22, 1.38],
+        [0.01, 1.48],
+      ],
+      14
+    );
+
     return {
       fenceGeom: mergeStaticGeometries(fences),
       bikeGeom: mergeStaticGeometries(bikes),
+      waterTowerLegGeom: mergeStaticGeometries(wtLegs),
+      waterTowerTankGeom: wtTank,
       houseBoxGeom: createBevelBox(1, 1, 1, 0.03),
       roofTerracotta: createGableRoof(0.92, 0.4, 0.82),
       roofCoral: createGableRoof(0.85, 0.38, 0.86),
@@ -253,6 +290,12 @@ export function ResidentialDistrict({
             />
           </mesh>
         ))}
+        {/* School solar roof panels */}
+        {[-0.6, 0.6].map((sx, si) => (
+          <mesh key={si} position={[sx, 1.04, -0.18]} rotation={[0.25, 0, 0]} material={SHARED_MATS.slateBlue} castShadow>
+            <boxGeometry args={[0.45, 0.03, 0.42]} />
+          </mesh>
+        ))}
         {/* Flagpole */}
         <mesh position={[-1.08, 0.55, 0.55]} material={SHARED_MATS.metalGrey} castShadow>
           <cylinderGeometry args={[0.02, 0.025, 1.1, 6]} />
@@ -260,6 +303,45 @@ export function ResidentialDistrict({
         <mesh position={[-0.95, 0.98, 0.55]} material={SHARED_MATS.coral}>
           <boxGeometry args={[0.24, 0.14, 0.02]} />
         </mesh>
+      </group>
+
+      {/* Fire Station (North-East residential corner) */}
+      <group position={[2.25, 0.02, -0.3]}>
+        <mesh
+          position={[0, 0.34, 0]}
+          scale={[1.05, 0.68, 0.85]}
+          geometry={houseBoxGeom}
+          material={powerOn ? SHARED_MATS.cream : SHARED_MATS.pavementCurb}
+          castShadow
+          receiveShadow
+        />
+        <mesh position={[0, 0.71, 0]} material={powerOn ? SHARED_MATS.coral : SHARED_MATS.metalGrey} castShadow>
+          <boxGeometry args={[1.12, 0.08, 0.92]} />
+        </mesh>
+        {/* Hose drying tower */}
+        <mesh position={[-0.32, 0.88, -0.22]} material={powerOn ? SHARED_MATS.terracotta : SHARED_MATS.metalGrey} castShadow>
+          <boxGeometry args={[0.28, 0.52, 0.28]} />
+        </mesh>
+        {/* 2 Apparatus bay doors */}
+        {[-0.22, 0.22].map((dx, di) => (
+          <mesh key={di} position={[dx, 0.22, 0.435]} material={SHARED_MATS.metalDark}>
+            <boxGeometry args={[0.3, 0.38, 0.02]} />
+          </mesh>
+        ))}
+        {/* Parked fire engine */}
+        <mesh position={[0.22, 0.12, 0.62]} material={powerOn ? SHARED_MATS.playgroundRed : SHARED_MATS.metalGrey} castShadow>
+          <boxGeometry args={[0.24, 0.18, 0.36]} />
+        </mesh>
+      </group>
+
+      {/* Lathed Water Tower */}
+      <group position={[-2.72, 0.02, 1.55]}>
+        <mesh geometry={waterTowerLegGeom} material={SHARED_MATS.metalGrey} castShadow />
+        <mesh
+          geometry={waterTowerTankGeom}
+          material={powerOn ? SHARED_MATS.slateBlue : SHARED_MATS.pavementCurb}
+          castShadow
+        />
       </group>
 
       {/* Playground (between houses and school) */}
@@ -295,7 +377,7 @@ export function ResidentialDistrict({
       {[
         [-2.85, -1.7],
         [-0.55, 1.65],
-        [2.9, 0.15],
+        [2.9, 0.35],
         [-1.55, 1.6],
       ].map(([tx, tz], i) => (
         <group key={i} position={[tx, 0.02, tz]}>

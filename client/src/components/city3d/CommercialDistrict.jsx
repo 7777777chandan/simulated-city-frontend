@@ -70,15 +70,18 @@ export function CommercialDistrict({
             castShadow
             receiveShadow
           />
-          {/* Roof cap + HVAC units */}
+          {/* Roof cap + HVAC units + tilted solar panels */}
           <mesh position={[0, t.h + 0.03, 0]} material={powerOn ? t.roof : SHARED_MATS.metalGrey} castShadow>
             <boxGeometry args={[t.w + 0.06, 0.06, t.d + 0.06]} />
           </mesh>
-          <mesh position={[-t.w * 0.2, t.h + 0.14, 0.1]} material={SHARED_MATS.metalGrey} castShadow>
-            <boxGeometry args={[0.26, 0.16, 0.24]} />
+          <mesh position={[-t.w * 0.22, t.h + 0.14, 0.14]} material={SHARED_MATS.metalGrey} castShadow>
+            <boxGeometry args={[0.24, 0.16, 0.22]} />
           </mesh>
-          <mesh position={[t.w * 0.22, t.h + 0.12, -0.15]} material={SHARED_MATS.metalDark} castShadow>
-            <cylinderGeometry args={[0.1, 0.1, 0.12, 8]} />
+          <mesh position={[t.w * 0.22, t.h + 0.12, -0.16]} material={SHARED_MATS.metalDark} castShadow>
+            <cylinderGeometry args={[0.09, 0.09, 0.12, 8]} />
+          </mesh>
+          <mesh position={[0.06, t.h + 0.1, 0.18]} rotation={[0.3, 0, 0]} material={SHARED_MATS.slateBlue} castShadow>
+            <boxGeometry args={[t.w * 0.48, 0.025, 0.28]} />
           </mesh>
 
           {/* Window grids on front face */}
@@ -101,11 +104,38 @@ export function CommercialDistrict({
         </group>
       ))}
 
-      {/* Shops with awnings & signs (right-center) */}
-      {[
-        { x: 1.95, z: -1.1, awning: SHARED_MATS.coral, signColor: "#F59E0B" },
-        { x: 1.95, z: 0.1, awning: SHARED_MATS.slateBlue, signColor: "#38BDF8" },
-      ].map((shop, si) => {
+      {/* Civic Hospital (North-East Commercial) */}
+      <group position={[1.95, 0.02, -1.08]}>
+        <mesh
+          position={[0, 0.62, 0]}
+          scale={[1.45, 1.24, 0.98]}
+          geometry={boxGeom}
+          material={powerOn ? SHARED_MATS.cream : SHARED_MATS.pavementCurb}
+          castShadow
+          receiveShadow
+        />
+        {/* Roof parapet + Helipad */}
+        <mesh position={[0, 1.27, 0]} material={SHARED_MATS.pavement} castShadow>
+          <boxGeometry args={[1.5, 0.06, 1.04]} />
+        </mesh>
+        <mesh position={[0.32, 1.31, 0]} rotation={[-Math.PI / 2, 0, 0]} material={SHARED_MATS.metalDark}>
+          <circleGeometry args={[0.26, 14]} />
+        </mesh>
+        {/* Ambulance canopy */}
+        <mesh position={[-0.45, 0.36, 0.62]} material={SHARED_MATS.slateBlue} castShadow>
+          <boxGeometry args={[0.52, 0.06, 0.34]} />
+        </mesh>
+        {/* Red Cross emblem */}
+        <mesh position={[0, 0.96, 0.5]} material={SHARED_MATS.playgroundRed}>
+          <boxGeometry args={[0.28, 0.09, 0.025]} />
+        </mesh>
+        <mesh position={[0, 0.96, 0.5]} material={SHARED_MATS.playgroundRed}>
+          <boxGeometry args={[0.09, 0.28, 0.025]} />
+        </mesh>
+      </group>
+
+      {/* Shop with awning & sign */}
+      {[{ x: 1.95, z: 0.18, awning: SHARED_MATS.slateBlue, signColor: "#38BDF8" }].map((shop, si) => {
         const lit = powerOn && litShare > 0.2;
         return (
           <group key={si} position={[shop.x, 0.02, shop.z]}>
