@@ -4,7 +4,7 @@ A dashboard for watching and running a small simulated city. The city is a live 
 
 ![The city at dusk](docs/screenshots/city-dusk.jpg)
 
-> **Live Production (`main` branch):** [citypulse-delta-beryl.vercel.app](https://citypulse-delta-beryl.vercel.app)  
+> **Live Production (`main` branch):** [citypulse-live.vercel.app](https://citypulse-live.vercel.app)  
 > **Backend API (Render):** [citypulse-api-5l8g.onrender.com/api/city](https://citypulse-api-5l8g.onrender.com/api/city)  
 > *(Note: The free Render server sleeps when idle, restarts the simulated city on wake-up, and is shared by all visitors.)*
 
