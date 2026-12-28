@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 const MAX_DISTRICT_POINTS = 30;
 
@@ -8,18 +8,18 @@ const MAX_DISTRICT_POINTS = 30;
  * - session highest & lowest values seen
  * - recent series array (strictly from real polls)
  */
-export function useSessionTelemetry(city) {
+export function useSessionTelemetry() {
   const [telemetry, setTelemetry] = useState({});
 
-  useEffect(() => {
-    if (!city?.districts) return;
+  const recordCityReading = useCallback((cityData) => {
+    if (!cityData?.districts) return;
 
     setTelemetry((prev) => {
       const next = { ...prev };
-      for (const d of city.districts) {
+      for (const d of cityData.districts) {
         const cur = prev[d.id];
         const point = {
-          ts: city.timestamp || Date.now(),
+          ts: cityData.timestamp || Date.now(),
           traffic: d.traffic,
           power: d.power,
           pollution: d.pollution,
@@ -34,7 +34,6 @@ export function useSessionTelemetry(city) {
           };
         } else {
           const last = cur.series[cur.series.length - 1];
-          // Only append if timestamp advanced
           if (last && last.ts === point.ts) {
             continue;
           }
@@ -60,7 +59,7 @@ export function useSessionTelemetry(city) {
       }
       return next;
     });
-  }, [city]);
+  }, []);
 
-  return telemetry;
+  return { telemetry, recordCityReading };
 }

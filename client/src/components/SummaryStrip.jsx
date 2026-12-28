@@ -37,7 +37,7 @@ export function SummaryStrip({
 
   return (
     <section aria-label="City summary and district selector" className="panel p-3.5 sm:px-5 sm:py-3.5 space-y-3">
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:flex-wrap xl:flex-nowrap lg:items-center justify-between gap-4">
         {/* Happiness Ring + Score + Breakdown toggle */}
         <div className="flex items-center gap-3.5 shrink-0">
           <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
@@ -96,12 +96,12 @@ export function SummaryStrip({
         </div>
 
         {/* 3 City Averages with consistent icons and 40/70 level marks */}
-        <div className="grid grid-cols-3 gap-3 sm:gap-5 flex-1 max-w-xl">
+        <div className="grid grid-cols-3 gap-3 sm:gap-5 flex-1 min-w-[290px] max-w-xl">
           {avgMetrics.map(({ label, value, icon: Icon, level }) => (
             <div key={label} className="space-y-1">
               <div className="flex items-center gap-1.5 text-xs text-[#475569]">
                 <Icon className="w-3.5 h-3.5 shrink-0 text-[#334155]" aria-hidden="true" />
-                <span className="truncate">{label}</span>
+                <span className="whitespace-nowrap">{label}</span>
               </div>
               <div className="flex items-baseline gap-1.5 tabular-nums">
                 <span className="text-base font-semibold text-[#0F172A]">{value}</span>

@@ -1,8 +1,7 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-export function CommandPalette({
-  open,
+function CommandPaletteInner({
   onClose,
   districts = [],
   onSelectDistrict,
@@ -14,10 +13,6 @@ export function CommandPalette({
   const inputRef = useRef(null);
 
   useEffect(() => {
-    if (!open) {
-      setQuery("");
-      return undefined;
-    }
     const timer = setTimeout(() => inputRef.current?.focus(), 20);
     const onKey = (e) => {
       if (e.key === "Escape") onClose();
@@ -27,7 +22,7 @@ export function CommandPalette({
       clearTimeout(timer);
       window.removeEventListener("keydown", onKey);
     };
-  }, [open, onClose]);
+  }, [onClose]);
 
   const commands = useMemo(() => {
     const list = [
@@ -68,8 +63,6 @@ export function CommandPalette({
     if (!q) return list;
     return list.filter((c) => c.label.toLowerCase().includes(q));
   }, [districts, query, onSelectDistrict, onAction, onSetViewMode, actionsDisabled]);
-
-  if (!open) return null;
 
   return (
     <div
@@ -130,4 +123,9 @@ export function CommandPalette({
       </div>
     </div>
   );
+}
+
+export function CommandPalette({ open, ...props }) {
+  if (!open) return null;
+  return <CommandPaletteInner {...props} />;
 }

@@ -43,9 +43,10 @@ export function useCityHistory(limit = 100) {
 
   useEffect(() => {
     mountedRef.current = true;
-    pollHistory();
+    const initTimer = setTimeout(() => pollRef.current?.(), 0);
     return () => {
       mountedRef.current = false;
+      clearTimeout(initTimer);
       clearTimeout(timerRef.current);
       if (abortRef.current) abortRef.current.abort();
     };

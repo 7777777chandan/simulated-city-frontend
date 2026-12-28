@@ -29,6 +29,7 @@ const LazyHistoryChart = lazy(() => import("./components/HistoryChart"));
 const DISTRICT_ORDER = ["residential", "commercial", "industrial", "green"];
 
 export default function App() {
+  const { telemetry, recordCityReading } = useSessionTelemetry();
   const {
     city,
     isInitialLoading,
@@ -37,10 +38,9 @@ export default function App() {
     lastUpdated,
     responseTimeMs,
     refreshNow,
-  } = useCityPolling();
+  } = useCityPolling(recordCityReading);
   const { events, refreshEventsNow } = useEventsLog();
   const { history } = useCityHistory(100);
-  const telemetry = useSessionTelemetry(city);
   const { prefs, updatePref, resetLayout } = useLocalPrefs();
 
   const [pendingActions, setPendingActions] = useState({});

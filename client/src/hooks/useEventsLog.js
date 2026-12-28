@@ -1,8 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fetchEvents } from "../api/cityApi";
+import { fetchEvents } from "../api/cityApi.js";
 
 const EVENTS_POLL_MS = 2500;
 const MAX_LOCAL_EVENTS = 200;
+
+export function mergeEventBatch(
+  prevEvents,
+  incoming,
+  prevMaxTs,
+  seenKeys,
+  maxLocalEvents = MAX_LOCAL_EVENTS
+) {
+  if (!Array.isArray(incoming) || incoming.length === 0) {
+    return { nextEvents: prevEvents, maxTs: prevMaxTs };
+  }
+
+  const fresh = [];
+  let maxTs = prevMaxTs ?? 0;
+
+  for (const ev of incoming) {
+    if (ev.timestamp > maxTs) maxTs = ev.timestamp;
+    const key = `${ev.id}-${ev.timestamp}-${ev.message}`;
+    if (!seenKeys.has(key)) {
+      seenKeys.add(key);
+      fresh.push({ ...ev, _key: key });
+    }
+  }
+
+  if (fresh.length === 0) {
+    return { nextEvents: prevEvents, maxTs };
+  }
+
+  const newestFirst = [...fresh].reverse();
+  return {
+    nextEvents: [...newestFirst, ...prevEvents].slice(0, maxLocalEvents),
+    maxTs,
+  };
+}
 
 /**
  * Incrementally fetches events using ?since=<lastTimestamp>.
@@ -29,25 +63,14 @@ export function useEventsLog() {
       const incoming = await fetchEvents(lastTimestampRef.current, controller.signal);
       if (!mountedRef.current || !Array.isArray(incoming) || incoming.length === 0) return;
 
-      const fresh = [];
-      let maxTs = lastTimestampRef.current ?? 0;
-
-      for (const ev of incoming) {
-        if (ev.timestamp > maxTs) maxTs = ev.timestamp;
-        const key = `${ev.id}-${ev.timestamp}-${ev.message}`;
-        if (!seenKeysRef.current.has(key)) {
-          seenKeysRef.current.add(key);
-          fresh.push({ ...ev, _key: key });
-        }
-      }
-
-      if (maxTs > 0) {
-        lastTimestampRef.current = maxTs;
-      }
-
-      if (fresh.length > 0) {
-        const newestFirst = [...fresh].reverse();
-        setEvents((prev) => [...newestFirst, ...prev].slice(0, MAX_LOCAL_EVENTS));
+      let nextMaxTs = lastTimestampRef.current ?? 0;
+      setEvents((prev) => {
+        const merged = mergeEventBatch(prev, incoming, nextMaxTs, seenKeysRef.current);
+        nextMaxTs = merged.maxTs;
+        return merged.nextEvents;
+      });
+      if (nextMaxTs > 0) {
+        lastTimestampRef.current = nextMaxTs;
       }
     } catch {
       // Ignore transient/abort errors and keep existing log
@@ -66,9 +89,10 @@ export function useEventsLog() {
 
   useEffect(() => {
     mountedRef.current = true;
-    pollEvents();
+    const initTimer = setTimeout(() => pollRef.current?.(), 0);
     return () => {
       mountedRef.current = false;
+      clearTimeout(initTimer);
       clearTimeout(timerRef.current);
       if (abortRef.current) abortRef.current.abort();
     };

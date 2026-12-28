@@ -22,26 +22,28 @@ All overnight upgrades were built and verified on the **`overnight`** branch (br
 ## Pass / Fail / Not Tested Table
 | Check | Result | Notes |
 |---|---|---|
-| `npm test` (`node --test tests/*.test.mjs`) | **PASS** | 5/5 automated tests passed (level/happiness bounds, advisor/status line, server actions, `plant_trees` 400 guard, incremental events) |
-| `npm run lint` (`oxlint`) | **PASS** | `0` errors (5 React Compiler `set-state-in-effect` advisory warnings on polling/reset hooks) |
-| `npm run build` (`vite build`) | **PASS** | Entry bundle `358 kB` (`104 kB` gzip); `City3DCanvas` (`985 kB`) and `HistoryChart` (`414 kB`) code-split lazily |
+| `npm test` (`node --test tests/*.test.mjs`) | **PASS** | 8/8 automated tests passed (level/happiness bounds, advisor/status line, server actions, `plant_trees` 400 guard, `cityApi` requests & errors, chaos tolerance & connection recovery, incremental event dedup) |
+| `npm run lint` (`oxlint`) | **PASS** | `0` errors and `0` warnings across 42 files |
+| `npm run build` (`vite build`) | **PASS** | Entry bundle `359 kB` (`105 kB` gzip); `City3DCanvas` (`986 kB`) and `HistoryChart` (`414 kB`) code-split lazily |
 | `server/` untouched (`git diff --stat server/`) | **PASS** | Zero modifications in `server/` |
-| Desktop `1440×900` layout, single-row header, mini-map, inspector, toasts | **PASS** | Verified in browser & headless Chrome (`docs/screenshots/desktop-dashboard.png`) |
+| Desktop `1440×900` & `1280×712` layouts | **PASS** | Verified in browser & Playwright (`docs/screenshots/desktop-dashboard.png`, `docs/screenshots/evening-view.png`); fixed `SummaryStrip` label truncation at `1280px` |
 | Tablet `768×1024` layout, zero horizontal overflow | **PASS** | Verified (`body` width `753px`, `maxRight: 733px`, `docs/screenshots/tablet-view.png`) |
 | Mobile `390×844` city-first, swipeable bottom sheet, bottom nav, clamped labels | **PASS** | Verified (`docs/screenshots/mobile-view.png`); all 4 labels inside canvas, zero horizontal overflow |
+| Evening theme & lit building windows/street lamps | **PASS** | Verified in browser & Playwright (`docs/screenshots/evening-view.png`, `0` console errors); powered districts light up while outage districts stay dark |
 | All 3 actions on all 4 districts + pre-action explanations | **PASS** | Verified `Add bus`, `Plant trees`, `Power off`/`Power on` toasts, disabled states, and Event Log entries |
 | `Ctrl+K` Search, Notification Drawer, Help (`?`), Tour mode, Mayor Challenge | **PASS** | All verified interactively in browser |
 | History range/toggles, `Past` replay slider, `Back to live`, Log filters & CSV | **PASS** | Verified in browser (CSV download click triggers blob download) |
 | Lost connection (`Connection lost` banner, disabled actions) | **PASS** | Verified with port `4000` stopped (`docs/screenshots/connection-lost.png`) |
+| Chaos mode (`npm run start:chaos`) | **PASS** | Verified live in Playwright across 8 poll cycles (captured HTTP 500 chaos fault with `0` page errors and `0` connection-lost banner flickers) |
 | `prefers-reduced-motion: reduce` | **PASS** | Verified in headless Chrome with `--force-prefers-reduced-motion` |
 | WebGL-disabled 2D SVG fallback (`--disable-gpu`) | **PASS (DOM verified)** | Verified `City scale model` rendered cleanly without WebGL |
 | Vercel branch preview URL | **PASS** | `https://citypulse-git-overnight-abc-s.vercel.app` is live and `READY` (production `main` stays untouched at `https://citypulse-delta-beryl.vercel.app`) |
-| Chaos mode (`npm run start:chaos`) re-run after UI upgrade | **Not re-tested on `overnight`** | Tested earlier on `redesign` (`useCityPolling` failure threshold `2` logic is unchanged) |
 
 ---
 
 ## Screenshots Included
 - `docs/screenshots/desktop-dashboard.png` (`1440×900` desktop control room)
+- `docs/screenshots/evening-view.png` (`1440×900` evening view with lit windows/lamps)
 - `docs/screenshots/tablet-view.png` (`768×1024` tablet layout)
 - `docs/screenshots/mobile-view.png` (`390×844` phone city-first + bottom nav)
 - `docs/screenshots/connection-lost.png` (`Connection lost` degraded state)

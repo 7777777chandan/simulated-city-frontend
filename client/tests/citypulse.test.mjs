@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import test from "node:test";
+import {
+  API_BASE_URL,
+  fetchCity,
+  fetchEvents,
+  fetchHistory,
+  postDistrictAction,
+} from "../src/api/cityApi.js";
+import { evaluatePollingAttempt } from "../src/hooks/useCityPolling.js";
+import { mergeEventBatch } from "../src/hooks/useEventsLog.js";
 import { getCityStatusLine, getDistrictAdvice } from "../src/utils/advisor.js";
 import {
   extractDistrictIdFromText,
@@ -93,3 +102,105 @@ test("server simulation actions, plant_trees power guard, and incremental events
   assert.equal(deltaEvents[0].type, "ACTION");
   assert.match(deltaEvents[0].message, /Commercial/);
 });
+
+test("cityApi: polling, actions, events (?since), history, and server error handling", async (t) => {
+  assert.equal(API_BASE_URL.endsWith("/"), false);
+  const calls = [];
+
+  t.mock.method(globalThis, "fetch", async (url, init = {}) => {
+    calls.push({ url, init });
+    if (url.endsWith("/api/city")) {
+      return new Response(JSON.stringify({ timestamp: 123, districts: [], summary: {} }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (url.includes("/api/city/history?limit=50")) {
+      return new Response(JSON.stringify([{ timestamp: 100, happiness: 80 }]), { status: 200 });
+    }
+    if (url.includes("/api/events?since=500")) {
+      return new Response(JSON.stringify([{ id: 1, type: "EVENT", timestamp: 600, message: "Jam" }]), {
+        status: 200,
+      });
+    }
+    if (url.endsWith("/api/districts/green/action")) {
+      const body = JSON.parse(init.body);
+      if (body.action === "plant_trees") {
+        return new Response(JSON.stringify({ error: "No power in Green Zone" }), { status: 400 });
+      }
+      return new Response(JSON.stringify({ ok: true, message: "Bus added in Green Zone" }), { status: 200 });
+    }
+    return new Response(JSON.stringify({ error: "Chaos 500" }), { status: 500 });
+  });
+
+  const city = await fetchCity();
+  assert.equal(city.timestamp, 123);
+
+  const history = await fetchHistory(50);
+  assert.equal(history.length, 1);
+
+  const events = await fetchEvents(500);
+  assert.equal(events[0].message, "Jam");
+
+  const okAction = await postDistrictAction("green", "add_bus");
+  assert.equal(okAction.message, "Bus added in Green Zone");
+
+  await assert.rejects(() => postDistrictAction("green", "plant_trees"), (err) => {
+    assert.equal(err.status, 400);
+    assert.equal(err.message, "No power in Green Zone");
+    return true;
+  });
+
+  assert.equal(calls.length, 5);
+});
+
+test("polling and connection recovery: tolerates single chaos 500, detects lost after 2 failures, recovers cleanly", () => {
+  // Single chaos failure before or after load must not trigger connection-lost flicker
+  const chaosOnce = evaluatePollingAttempt({ prevFailures: 0, hasLoadedOnce: true, succeeded: false });
+  assert.equal(chaosOnce.consecutiveFailures, 1);
+  assert.equal(chaosOnce.isConnectionLost, false);
+
+  // Second consecutive failure sets isConnectionLost true
+  const down = evaluatePollingAttempt({
+    prevFailures: chaosOnce.consecutiveFailures,
+    hasLoadedOnce: true,
+    succeeded: false,
+  });
+  assert.equal(down.consecutiveFailures, 2);
+  assert.equal(down.isConnectionLost, true);
+
+  // Initial startup failures never show "Connection lost" before first load succeeds
+  const bootFailure = evaluatePollingAttempt({ prevFailures: 4, hasLoadedOnce: false, succeeded: false });
+  assert.equal(bootFailure.isConnectionLost, false);
+
+  // Recovery clears failures and connection-lost state
+  const recovered = evaluatePollingAttempt({ prevFailures: down.consecutiveFailures, hasLoadedOnce: true, succeeded: true });
+  assert.equal(recovered.consecutiveFailures, 0);
+  assert.equal(recovered.isConnectionLost, false);
+});
+
+test("event log batch merging: newest-first ordering and duplicate suppression on ID reset", () => {
+  const seen = new Set();
+  const firstBatch = [
+    { id: 1, type: "EVENT", timestamp: 1000, message: "Traffic jam in Residential" },
+    { id: 2, type: "ACTION", timestamp: 2000, message: "Bus added in Residential" },
+  ];
+
+  const step1 = mergeEventBatch([], firstBatch, null, seen);
+  assert.equal(step1.maxTs, 2000);
+  assert.deepEqual(
+    step1.nextEvents.map((e) => e.timestamp),
+    [2000, 1000]
+  );
+
+  // Duplicate poll after server ID reset or overlap must not duplicate same event
+  const overlappingBatch = [
+    { id: 2, type: "ACTION", timestamp: 2000, message: "Bus added in Residential" },
+    { id: 1, type: "RESOLVED", timestamp: 3000, message: "Traffic jam resolved in Residential" },
+  ];
+  const step2 = mergeEventBatch(step1.nextEvents, overlappingBatch, step1.maxTs, seen);
+  assert.equal(step2.maxTs, 3000);
+  assert.equal(step2.nextEvents.length, 3);
+  assert.equal(step2.nextEvents[0].type, "RESOLVED");
+});
+
