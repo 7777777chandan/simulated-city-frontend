@@ -3,6 +3,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { getLevelInfo } from "../utils/levels";
+import { AtmosphereSystem } from "./city3d/AtmosphereSystem";
 import { CityLife } from "./city3d/CityLife";
 import { CommercialDistrict } from "./city3d/CommercialDistrict";
 import { ElevatedMetro } from "./city3d/ElevatedMetro";
@@ -284,10 +285,11 @@ function DistrictViewOverlays({ districts = [], viewMode = "model" }) {
               <mesh position={[cx, 1.4, cz]}>
                 <sphereGeometry args={[2.5, 12, 12]} />
                 <meshStandardMaterial
-                  color="#94A3B8"
+                  color="#8B7E74"
                   transparent
                   opacity={hazeOpacity}
                   depthWrite={false}
+                  fog={false}
                 />
               </mesh>
             )}
@@ -387,6 +389,7 @@ export default function City3DCanvas({
       onPointerMissed={() => onSelectDistrict(null)}
     >
       <color attach="background" args={[isEvening ? "#B9C6D8" : PALETTE.tableBg]} />
+      <fogExp2 attach="fog" args={[isEvening ? "#B9C6D8" : "#DCE7F3", isEvening ? 0.011 : 0.0085]} />
 
       {/* Sky dome fill + warm ground bounce */}
       <hemisphereLight
@@ -478,6 +481,11 @@ export default function City3DCanvas({
       <FoliageSystem
         districts={districts}
         actionCue={actionCue}
+        reducedMotion={reducedMotion}
+        detailLevel={effectiveDetail}
+      />
+      <AtmosphereSystem
+        isEvening={isEvening}
         reducedMotion={reducedMotion}
         detailLevel={effectiveDetail}
       />

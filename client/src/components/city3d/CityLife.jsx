@@ -62,7 +62,6 @@ export function CityLife({
   const boatRef = useRef(null);
   const sprayInstRef = useRef(null);
   const birdsRef = useRef(null);
-  const cloudsRef = useRef(null);
 
   const dummy = useMemo(() => new THREE.Object3D(), []);
   const posVec = useMemo(() => new THREE.Vector3(), []);
@@ -288,16 +287,6 @@ export function CityLife({
         birdsRef.current.rotation.y = clock.elapsedTime * 0.35;
       }
     }
-
-    // Drifting Clouds
-    if (cloudsRef.current) {
-      cloudsRef.current.visible = detailLevel === "high";
-      if (!reducedMotion && detailLevel === "high") {
-        cloudsRef.current.children.forEach((c, i) => {
-          c.position.x = (((clock.elapsedTime * 0.28 + i * 6.5) % 20) - 10);
-        });
-      }
-    }
   });
 
   return (
@@ -386,27 +375,6 @@ export function CityLife({
             </mesh>
           );
         })}
-      </group>
-
-      {/* Drifting Low-Poly Clouds */}
-      <group ref={cloudsRef} position={[0, 6.2, -2]}>
-        {[
-          [-5, 0.4, -2],
-          [1, 0.8, 1.5],
-          [6, 0.2, -1],
-        ].map(([cx, cy, cz], i) => (
-          <group key={i} position={[cx, cy, cz]}>
-            <mesh position={[0, 0, 0]} material={SHARED_MATS.cream}>
-              <dodecahedronGeometry args={[0.55, 0]} />
-            </mesh>
-            <mesh position={[0.45, -0.08, 0.1]} material={SHARED_MATS.cream}>
-              <dodecahedronGeometry args={[0.4, 0]} />
-            </mesh>
-            <mesh position={[-0.45, -0.1, -0.05]} material={SHARED_MATS.cream}>
-              <dodecahedronGeometry args={[0.38, 0]} />
-            </mesh>
-          </group>
-        ))}
       </group>
     </group>
   );
