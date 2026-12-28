@@ -9,6 +9,7 @@ import {
   postDistrictAction,
 } from "../src/api/cityApi.js";
 import { getFlatMask, getTerrainHeight } from "../src/components/city3d/noise.js";
+import { createWaterShaderMaterial, sampleGerstnerSurface } from "../src/components/city3d/waterSystem.js";
 import { evaluatePollingAttempt } from "../src/hooks/useCityPolling.js";
 import { mergeEventBatch } from "../src/hooks/useEventsLog.js";
 import { getCityStatusLine, getDistrictAdvice } from "../src/utils/advisor.js";
@@ -229,5 +230,26 @@ test("layered island noise: fixed seed determinism, flat plots/roads, carved riv
   // Riverbed is carved below water level
   assert.ok(getTerrainHeight(0, 0) < -0.2);
 });
+
+test("water system: Gerstner wave sampling and High vs Low shader uniforms", () => {
+  const s1 = sampleGerstnerSurface(1.2, 0.1, 0);
+  const s2 = sampleGerstnerSurface(1.2, 0.1, 1.1);
+  assert.notEqual(s1.y, s2.y);
+  const normalLen = Math.hypot(s1.nx, s1.ny, s1.nz);
+  assert.ok(Math.abs(normalLen - 1) < 1e-6);
+
+  const highMat = createWaterShaderMaterial({ detailLevel: "high" });
+  assert.equal(highMat.uniforms.uEnableCaustics.value, 1);
+  assert.equal(highMat.uniforms.uQuality.value, 1);
+  assert.equal(highMat.uniforms.uWaveCount.value, 4);
+  highMat.dispose();
+
+  const lowMat = createWaterShaderMaterial({ detailLevel: "low" });
+  assert.equal(lowMat.uniforms.uEnableCaustics.value, 0);
+  assert.equal(lowMat.uniforms.uQuality.value, 0);
+  assert.equal(lowMat.uniforms.uWaveCount.value, 2);
+  lowMat.dispose();
+});
+
 
 

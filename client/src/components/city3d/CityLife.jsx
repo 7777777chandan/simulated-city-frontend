@@ -1,8 +1,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
-import { DISTRICT_CENTERS, zRiver } from "./worldConstants";
 import { SHARED_MATS } from "./palette";
+import { sampleGerstnerSurface, WEIR_X } from "./waterSystem";
+import { DISTRICT_CENTERS, zRiver } from "./worldConstants";
 
 // Main outer road loop waypoints (x = ±7.8, z = ±7.8)
 const OUTER_LOOP = [
@@ -45,9 +46,11 @@ export function CityLife({
   actionCue,
   reducedMotion = false,
   detailLevel = "high",
+  boatStateRef,
 }) {
   const MAX_CARS = 24;
   const MAX_PEDS = 14;
+  const MAX_SPRAY = 48;
 
   const carMeshRef = useRef(null);
   const taxiMeshRef = useRef(null);
@@ -57,6 +60,7 @@ export function CityLife({
   const passengerGroupRef = useRef(null);
   const sproutGroupRef = useRef(null);
   const boatRef = useRef(null);
+  const sprayInstRef = useRef(null);
   const birdsRef = useRef(null);
   const cloudsRef = useRef(null);
 
@@ -220,12 +224,61 @@ export function CityLife({
       }
     }
 
-    // Riverboat cruising along winding river
+    // Riverboat cruising along winding river, floating on Gerstner waves
+    let bx = 1.5;
+    let bz = zRiver(1.5);
+    let fwdX = 1;
+    let fwdZ = Math.cos(1.5 * 0.34) * 0.34 * 0.65;
+    const tNow = reducedMotion ? 0 : clock.elapsedTime;
     if (boatRef.current) {
-      const bx = reducedMotion ? 1.5 : ((clock.elapsedTime * 0.9) % 17) - 8.5;
-      const bz = zRiver(bx);
-      const bob = reducedMotion ? 0 : Math.sin(clock.elapsedTime * 2.5) * 0.015;
-      boatRef.current.position.set(bx, 0.02 + bob, bz);
+      bx = reducedMotion ? 1.5 : ((clock.elapsedTime * 0.85) % 17) - 8.5;
+      bz = zRiver(bx);
+      fwdZ = Math.cos(bx * 0.34) * 0.34 * 0.65;
+      const surf = sampleGerstnerSurface(bx, bz, tNow);
+      boatRef.current.position.set(bx, surf.y + 0.045, bz);
+      boatRef.current.rotation.set(surf.pitch, -Math.atan2(fwdZ, fwdX), surf.roll);
+      if (boatStateRef) {
+        boatStateRef.current = { x: bx, z: bz, dx: fwdX, dz: fwdZ };
+      }
+    }
+
+    // Pooled spray particles at the weir (0..23) and behind the boat (24..47)
+    if (sprayInstRef.current) {
+      const showSpray = !reducedMotion && detailLevel !== "low";
+      sprayInstRef.current.visible = showSpray;
+      if (showSpray) {
+        const weirZ = zRiver(WEIR_X);
+        const fLen = Math.hypot(fwdX, fwdZ) || 1;
+        const nfx = fwdX / fLen;
+        const nfz = fwdZ / fLen;
+        const rightX = -nfz;
+        const rightZ = nfx;
+
+        for (let i = 0; i < MAX_SPRAY; i++) {
+          const isWeir = i < 24;
+          const idx = isWeir ? i : i - 24;
+          const life = (clock.elapsedTime * (isWeir ? 1.65 : 2.1) + idx * 0.13) % 1;
+          if (isWeir) {
+            const span = ((idx % 12) / 11 - 0.5) * 1.48;
+            const px = WEIR_X + 0.12 + life * 0.42;
+            const pz = weirZ + span + Math.sin(idx * 2.1 + clock.elapsedTime) * 0.06;
+            const py = -0.02 + Math.sin(life * Math.PI) * 0.14;
+            dummy.position.set(px, py, pz);
+          } else {
+            const side = idx % 2 === 0 ? 1 : -1;
+            const px = bx - nfx * (0.28 + life * 0.65) + rightX * side * (0.06 + life * 0.18);
+            const pz = bz - nfz * (0.28 + life * 0.65) + rightZ * side * (0.06 + life * 0.18);
+            const py = -0.03 + Math.sin(life * Math.PI) * 0.09;
+            dummy.position.set(px, py, pz);
+          }
+          const sc = (1 - life * 0.65) * 0.9;
+          dummy.scale.setScalar(sc);
+          dummy.rotation.set(0, 0, 0);
+          dummy.updateMatrix();
+          sprayInstRef.current.setMatrixAt(i, dummy.matrix);
+        }
+        sprayInstRef.current.instanceMatrix.needsUpdate = true;
+      }
     }
 
     // Circling Birds
@@ -311,6 +364,12 @@ export function CityLife({
           <boxGeometry args={[0.22, 0.1, 0.16]} />
         </mesh>
       </group>
+
+      {/* Pooled spray droplets at weir & behind boat */}
+      <instancedMesh ref={sprayInstRef} args={[null, null, MAX_SPRAY]}>
+        <icosahedronGeometry args={[0.032, 0]} />
+        <meshStandardMaterial color="#F8FAFC" transparent opacity={0.82} roughness={0.35} />
+      </instancedMesh>
 
       {/* Circling Birds */}
       <group ref={birdsRef} position={[2.5, 4.4, 2.5]}>

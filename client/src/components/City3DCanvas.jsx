@@ -317,6 +317,7 @@ export default function City3DCanvas({
 }) {
   const [toneMappingKey] = useState(resolveToneMappingKey);
   const controlsRef = useRef(null);
+  const boatStateRef = useRef({ x: 1.5, z: 0, dx: 1, dz: 0 });
   const districtsRef = useRef(districts);
   useEffect(() => {
     districtsRef.current = districts;
@@ -444,7 +445,21 @@ export default function City3DCanvas({
         maxPolarAngle={Math.PI / 2.25}
       />
 
-      <WorldTerrain powerShare={avgPower} detailLevel={effectiveDetail} />
+      <WorldTerrain
+        powerShare={avgPower}
+        detailLevel={effectiveDetail}
+        isEvening={isEvening}
+        reducedMotion={reducedMotion}
+        dullness={
+          districts.length > 0
+            ? Math.min(
+                0.7,
+                (districts.reduce((s, d) => s + d.pollution, 0) / (districts.length * 100)) * 0.75
+              )
+            : 0
+        }
+        boatStateRef={boatStateRef}
+      />
       <ElevatedMetro
         powerOn={com?.powerOn ?? true}
         isEvening={isEvening}
@@ -457,6 +472,7 @@ export default function City3DCanvas({
         actionCue={actionCue}
         reducedMotion={reducedMotion}
         detailLevel={effectiveDetail}
+        boatStateRef={boatStateRef}
       />
 
       <group

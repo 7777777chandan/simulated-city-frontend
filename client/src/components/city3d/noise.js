@@ -106,27 +106,38 @@ export function getRiverHalfWidth(x) {
 }
 
 /**
+ * Small harbour cove widening on the south bank near Industrial port (x in [-5.6, -2.4]).
+ */
+export function getHarbourOffset(x) {
+  const d = Math.abs(x - -4.0);
+  if (d >= 1.65) return 0;
+  return 0.42 * (1 - smoothstep(0.6, 1.65, d));
+}
+
+/**
  * Deterministic terrain elevation:
  * - Strictly 0.06 on all roads & district plots.
- * - Sculpted natural riverbanks and riverbed around zRiver(x).
+ * - Sculpted natural riverbanks, harbour cove, and riverbed around zRiver(x).
  * - Gentle domain-warped height variation on outer island margins.
  */
 export function getTerrainHeight(x, z) {
   const warp = domainWarpFbm(x, z, CITY_ISLAND_SEED);
-  const distToRiver = Math.abs(z - zRiver(x));
+  const rc = zRiver(x);
   const halfW = getRiverHalfWidth(x);
-  const bankOuter = halfW + 0.65 + 0.18 * (warp - 0.5);
+  const harbourExtra = z > rc ? getHarbourOffset(x) : 0;
+  const effectiveHalfW = halfW + harbourExtra;
+  const distToRiver = Math.abs(z - rc);
+  const bankOuter = effectiveHalfW + 0.62 + 0.18 * (warp - 0.5);
 
-  if (distToRiver <= halfW) {
-    return -0.36 + (warp - 0.5) * 0.05;
+  if (distToRiver <= effectiveHalfW) {
+    return -0.38 + (warp - 0.5) * 0.05;
   }
 
   const flatMask = getFlatMask(x, z);
-  const riverBlend = smoothstep(halfW, bankOuter, distToRiver);
-  const bankProfile = -0.36 + riverBlend * (0.06 - -0.36);
+  const riverBlend = smoothstep(effectiveHalfW, bankOuter, distToRiver);
+  const bankProfile = -0.38 + riverBlend * (0.06 - -0.38);
 
   if (distToRiver < bankOuter) {
-    // Keep bridge road approaches flat even near bank edge
     return bankProfile * (1 - flatMask * 0.12) + flatMask * 0.12 * 0.06;
   }
 

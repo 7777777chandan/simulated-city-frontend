@@ -1,4 +1,5 @@
-import { useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import {
   createArchTube,
@@ -19,6 +20,12 @@ import {
   smoothstep,
 } from "./noise";
 import { PALETTE, SHARED_MATS } from "./palette";
+import {
+  buildHarbourRiverWaterGeometry,
+  createWaterShaderMaterial,
+  sampleGerstnerSurface,
+  WEIR_X,
+} from "./waterSystem";
 import { zRiver } from "./worldConstants";
 
 const ISLAND_HALF = 9.5;
@@ -218,36 +225,6 @@ function hashRock(x, y, z, i) {
   return s - Math.floor(s);
 }
 
-function buildRiverWaterGeometry() {
-  const segs = 48;
-  const step = (ISLAND_HALF * 2 - 0.04) / segs;
-  const halfW = 0.96;
-  const positions = [];
-  const y = -0.06;
-
-  for (let i = 0; i < segs; i++) {
-    const x1 = -ISLAND_HALF + 0.02 + i * step;
-    const x2 = x1 + step;
-    const z1 = zRiver(x1);
-    const z2 = zRiver(x2);
-
-    positions.push(
-      x1, y, z1 - halfW,
-      x1, y, z1 + halfW,
-      x2, y, z2 - halfW,
-
-      x2, y, z2 - halfW,
-      x1, y, z1 + halfW,
-      x2, y, z2 + halfW
-    );
-  }
-
-  const geom = new THREE.BufferGeometry();
-  geom.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
-  geom.computeVertexNormals();
-  return geom;
-}
-
 function Bridge({ x }) {
   const cz = zRiver(x);
   return (
@@ -377,16 +354,51 @@ function SuspensionBridge({ x = 7.8, detailLevel = "high" }) {
 }
 
 export function WorldTerrain({
-  waterMaterialRef,
   lampBulbsRef,
   powerShare = 0.75,
   detailLevel = "high",
+  isEvening = false,
+  reducedMotion = false,
+  dullness = 0,
+  boatStateRef,
 }) {
+  const mooredBoatRef = useRef(null);
+  const waterMeshRef = useRef(null);
   const segs = detailLevel === "low" ? 56 : detailLevel === "medium" ? 72 : 84;
   const terrainGeom = useMemo(() => buildIslandTerrainGeometry(segs), [segs]);
   const skirtGeom = useMemo(() => buildSoilSkirtGeometry(segs), [segs]);
   const rockGeom = useMemo(() => buildRockEdgesGeometry(), []);
-  const waterGeom = useMemo(() => buildRiverWaterGeometry(), []);
+  const waterGeom = useMemo(
+    () => buildHarbourRiverWaterGeometry(detailLevel === "low" ? 48 : 84, detailLevel === "low" ? 8 : 14),
+    [detailLevel]
+  );
+
+  const waterMaterial = useMemo(
+    () => createWaterShaderMaterial({ isEvening, detailLevel }),
+    [isEvening, detailLevel]
+  );
+
+  useEffect(() => () => waterMaterial.dispose(), [waterMaterial]);
+
+  useFrame(({ clock }) => {
+    const t = reducedMotion ? 0 : clock.elapsedTime;
+    const mat = waterMeshRef.current?.material;
+    if (mat?.uniforms) {
+      mat.uniforms.uTime.value = t;
+      mat.uniforms.uDullness.value = dullness;
+      if (boatStateRef?.current) {
+        mat.uniforms.uBoatPos.value.set(boatStateRef.current.x, boatStateRef.current.z);
+        mat.uniforms.uBoatDir.value.set(boatStateRef.current.dx, boatStateRef.current.dz);
+      }
+    }
+    if (mooredBoatRef.current) {
+      const mx = -4.0;
+      const mz = zRiver(mx) + 0.82;
+      const surf = sampleGerstnerSurface(mx, mz, t);
+      mooredBoatRef.current.position.set(mx, surf.y + 0.03, mz);
+      mooredBoatRef.current.rotation.set(surf.pitch, 0.12, surf.roll);
+    }
+  });
 
   // Merged road asphalt, lane markings, pavements, and poles for low draw calls
   const { roadGeom, markingGeom, pavementGeom, poleGeom, trafficHeads } = useMemo(() => {
@@ -550,15 +562,39 @@ export function WorldTerrain({
         <mesh geometry={rockGeom} material={SHARED_MATS.rockStone} castShadow receiveShadow />
       )}
 
-      {/* Winding teal river */}
-      <mesh geometry={waterGeom} receiveShadow>
-        <meshStandardMaterial
-          ref={waterMaterialRef}
-          color={PALETTE.water}
-          roughness={0.28}
-          metalness={0.12}
-        />
-      </mesh>
+      {/* Custom Gerstner river & harbour water */}
+      <mesh ref={waterMeshRef} geometry={waterGeom} material={waterMaterial} />
+
+      {/* Small river weir (spillway check-dam at x = WEIR_X) */}
+      <group position={[WEIR_X, -0.09, zRiver(WEIR_X)]}>
+        <mesh position={[0, 0, 0]} material={SHARED_MATS.bridgeStone} castShadow receiveShadow>
+          <boxGeometry args={[0.26, 0.14, 1.82]} />
+        </mesh>
+        <mesh position={[-0.12, 0.04, 0]} material={SHARED_MATS.rockStone} castShadow>
+          <boxGeometry args={[0.12, 0.12, 1.86]} />
+        </mesh>
+      </group>
+
+      {/* Harbour timber jetty & moored skiff on the south cove */}
+      <group position={[-4.0, 0.03, zRiver(-4.0) + 1.05]}>
+        <mesh position={[0, 0.04, 0]} material={SHARED_MATS.trunkWood} castShadow receiveShadow>
+          <boxGeometry args={[1.25, 0.05, 0.34]} />
+        </mesh>
+        <mesh position={[-0.5, -0.06, -0.1]} material={SHARED_MATS.trunkWood}>
+          <cylinderGeometry args={[0.03, 0.03, 0.25, 6]} />
+        </mesh>
+        <mesh position={[0.5, -0.06, -0.1]} material={SHARED_MATS.trunkWood}>
+          <cylinderGeometry args={[0.03, 0.03, 0.25, 6]} />
+        </mesh>
+      </group>
+      <group ref={mooredBoatRef} position={[-4.0, -0.02, zRiver(-4.0) + 0.82]}>
+        <mesh material={SHARED_MATS.mustard} castShadow>
+          <boxGeometry args={[0.42, 0.09, 0.18]} />
+        </mesh>
+        <mesh position={[0.04, 0.07, 0]} material={SHARED_MATS.cream} castShadow>
+          <boxGeometry args={[0.18, 0.07, 0.13]} />
+        </mesh>
+      </group>
 
       {/* 3 Bridges spanning the winding river: Beam, Arched, Suspension */}
       <Bridge x={-7.8} />
