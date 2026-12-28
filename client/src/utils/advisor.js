@@ -5,67 +5,40 @@
 export function getDistrictAdvice(district) {
   if (!district) return null;
 
-  if (district.activeEvent?.type === "POWER_OUTAGE" || !district.powerOn) {
-    return {
-      action: "toggle_power",
-      label: "Power on",
-      priority: "urgent",
-      reason: !district.activeEvent
-        ? "Power is off (costing 10 happiness points and blocking Plant trees)."
-        : "Power outage active (turning power on clears the outage and restores +15 happiness points).",
-    };
-  }
+  const suggest = (action, label, priority, reason) => ({ action, label, priority, reason });
+  const { traffic, pollution, powerOn, activeEvent } = district;
 
-  if (district.activeEvent?.type === "TRAFFIC_JAM") {
-    return {
-      action: "add_bus",
-      label: "Add bus",
-      priority: "urgent",
-      reason: "Traffic jam active (Add bus cuts traffic by 20 and clears the jam).",
-    };
+  if (!powerOn) {
+    return suggest(
+      "toggle_power",
+      "Power on",
+      "urgent",
+      activeEvent?.type === "POWER_OUTAGE"
+        ? "The outage is costing 15 happiness. Turn the power back on."
+        : "Being without power costs 10 happiness and blocks tree planting."
+    );
   }
-
-  if (district.traffic >= 70 && district.traffic >= district.pollution) {
-    return {
-      action: "add_bus",
-      label: "Add bus",
-      priority: "recommended",
-      reason: `High traffic (${district.traffic}) lowers happiness; Add bus cuts traffic by 20.`,
-    };
+  if (activeEvent?.type === "TRAFFIC_JAM") {
+    return suggest("add_bus", "Add bus", "urgent", "A bus clears the jam and cuts traffic by 20.");
   }
-
-  if (district.pollution >= 70) {
-    return {
-      action: "plant_trees",
-      label: "Plant trees",
-      priority: "recommended",
-      reason: `High pollution (${district.pollution}) lowers happiness; Plant trees cuts pollution by 15.`,
-    };
+  if (traffic >= 70 && traffic >= pollution) {
+    return suggest("add_bus", "Add bus", "recommended", `Traffic is high at ${traffic}. A bus cuts it by 20.`);
   }
-
-  if (district.traffic >= 55) {
-    return {
-      action: "add_bus",
-      label: "Add bus",
-      priority: "optional",
-      reason: `Traffic is ${district.traffic}; Add bus helps keep the city moving.`,
-    };
+  if (pollution >= 70) {
+    return suggest("plant_trees", "Plant trees", "recommended", `Pollution is high at ${pollution}. Trees cut it by 15.`);
   }
-
-  if (district.pollution >= 50) {
-    return {
-      action: "plant_trees",
-      label: "Plant trees",
-      priority: "optional",
-      reason: `Pollution is ${district.pollution}; Plant trees lowers it by 15.`,
-    };
+  if (traffic >= 55) {
+    return suggest("add_bus", "Add bus", "optional", `Traffic is ${traffic}. A bus would ease it.`);
+  }
+  if (pollution >= 50) {
+    return suggest("plant_trees", "Plant trees", "optional", `Pollution is ${pollution}. Trees would ease it.`);
   }
 
   return {
     action: null,
     label: "Steady",
     priority: "ok",
-    reason: "Traffic, power, and pollution are within comfortable levels.",
+    reason: "Nothing needs doing here.",
   };
 }
 
@@ -86,7 +59,7 @@ export function getCityStatusLine(districts = []) {
   );
 
   if (needingAttention.length === 0) {
-    return { text: "All 4 districts steady", tone: "good" };
+    return { text: "All districts steady", tone: "good" };
   }
 
   return {

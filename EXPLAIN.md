@@ -11,18 +11,18 @@
    - `useEventsLog.js`: Fetches `/api/events?since=<timestamp>` so it only downloads new entries, reverses them to newest-first, and deduplicates with `id-timestamp-message` so server restarts (where IDs reset to `1`) never cause duplicate-key bugs.
    - `useCityHistory.js`: Polls `/api/city/history?limit=100` for the trend chart and `Past` replay slider.
    - `useSessionTelemetry.js`: Records real per-district changes (`delta`), session `min`/`max`, and up to 30 collected samples for each district's mini sparkline.
-   - `useLocalPrefs.js`: Saves filters, view mode, spacing, lighting, and sound preferences in `localStorage`.
+   - `useLocalPrefs.js`: Saves filters, sorting, view mode, day or dusk, detail, and sound preferences in `localStorage`.
 
-3. **`client/src/components/city3d/` & `City3DWrapper.jsx` (The 3D Miniature City)**
-   - `WorldTerrain.jsx`: Builds a raised island with two-tone soil edges, a carved winding teal river, 3 bridges, road loop, lane markings, crosswalks, traffic lights, and street lamps using merged static geometry (`mergeStaticGeometries`).
-   - `ResidentialDistrict.jsx`, `CommercialDistrict.jsx`, `IndustrialDistrict.jsx`, `GreenDistrict.jsx`: Procedural low-poly architectural blocks with bevelled edges, shared `MeshStandardMaterial` instances (`palette.js`), lit windows, rotating crane, smoke, wind turbines, and fountain.
-   - `CityLife.jsx`: Instanced cars, taxis, trucks, and pedestrians plus riverboat, circling birds, drifting clouds, and server-confirmed action animations (`add_bus`, `plant_trees`, `toggle_power`).
-   - `City3DCanvas.jsx` & `City3DWrapper.jsx`: Lazy-loaded via `React.lazy`, pauses when the browser tab is hidden (`frameloop="never"`), steps down to Low detail if FPS drops, clamps & separates floating 3D labels so they never overlap, and falls back to the 2D SVG `CityMap` if WebGL is unavailable.
+3. **`client/src/city/` (The 3D City)**
+   - `world.js` and `noise.js`: Where the districts, roads and river are, and the height of the island at any point.
+   - `plan.js` and `kit.js`: `plan.js` decides which building goes where. `kit.js` collects every repeated part and draws each kind once with instancing.
+   - `uniforms.js`: The link between data and picture. Each reading is a `vec4` with one number per district, and every material looks up its own district. A new reading changes a few numbers and never rebuilds the scene.
+   - `sea.js`, `sky.js`, `traffic.js`, `machinery.js`: Water, sky and light, cars and buses, and everything else that moves (metro, turbines, cranes, boats, smoke).
+   - `CityCanvas.jsx`: Puts it together, eases readings towards their new values, moves the camera and keeps the name plates from overlapping.
 
-4. **`client/src/components/` (Control Room UI)**
-   - `Header.jsx` & `SummaryStrip.jsx`: Plain-English city status line, Happiness ring + score math breakdown, averages with `40`/`70` threshold marks, and district quick-selector buttons.
-   - `SelectedDistrictPanel.jsx`: Resizable/collapsible right inspector on desktop; swipeable bottom sheet on phones.
-   - `AlertsAndAdvisorPanel.jsx`, `CompareDistricts.jsx`, `EventLog.jsx`, `HistoryChart.jsx`, `CommandPalette.jsx`, `NotificationDrawer.jsx`, `HelpGuideModal.jsx`, `MobileBottomNav.jsx`: Supporting tools built strictly on real server rules (`advisor.js`) and real API data.
+4. **`client/src/components/` (The Interface)**
+   - `Stage.jsx` holds the city and its controls. It lazy-loads the 3D code and falls back to `FlatMap.jsx` if WebGL is not available.
+   - `DistrictCard`, `Inspector`, `Happiness`, `AlertStack`, `EventLog`, `HistoryChart`, `Compare` and `MayorChallenge` are one section each. `Meter`, `EventTimer` and `ActionButton` are the shared small parts.
 
 ---
 
@@ -35,16 +35,16 @@
    `useCityPolling` counts consecutive failures (`FAILURES_BEFORE_LOST = 2`). One random `500` leaves last-known data intact without flashing `"Connection lost"`, while 2+ consecutive failures show the banner and pause actions.
 
 3. **How do you keep a Three.js scene fast on phones during 2-second polls?**  
-   We use `React.lazy` code splitting, shared materials (`palette.js`), `mergeStaticGeometries` for roads/markings/fences, `<instancedMesh>` for cars and pedestrians, `dpr={[1, 2]}` capping, `frameloop="never"` when `document.hidden` is true, and an automatic `PerformanceMonitor` that steps down to Low detail if FPS drops. Plus we pass telemetry refs into `useFrame` so polling updates never rebuild the 3D scene.
+   The 3D code is a separate lazy-loaded chunk. Repeated parts are instanced, the canvas stops when the tab is hidden, and detail steps down on its own if the frame rate drops. Polling only updates shader uniforms, so new data never rebuilds the scene.
 
 4. **Why is `History` replay limited to city averages and happiness?**  
    Because `GET /api/city/history` in `server/index.js` only stores `{ timestamp, avgTraffic, avgPower, avgPollution, happiness }`, not per-district snapshots. Rather than faking district history, our `"Past"` replay explicitly updates the city summary and disables actions while noting that history stores city averages only.
 
 5. **How do you prevent floating 3D district labels from overlapping or clipping on 390px mobile screens?**  
-   `LabelProjector` projects each district's 3D anchor via `vector.project(camera)`, clamps `x`/`y` against the overlay container's `clientWidth`/`clientHeight` and the label's `offsetWidth`/`offsetHeight`, and runs a quick repulsion pass to separate colliding boxes.
+   `LabelProjector` in `CityCanvas.jsx` projects each district's anchor to screen space, clamps it to the part of the stage the panels leave free, and lifts a plate when it would touch another.
 
 6. **How do you ensure WebGL failures never crash the dashboard?**  
-   `City3DWrapper` checks WebGL context creation up front and wraps `LazyCity3DCanvas` in a `WebGLErrorBoundary` that falls back cleanly to the 2D SVG `CityMap` (which shares the same shading view modes and click-to-inspect behavior).
+   `Stage.jsx` checks for WebGL up front and wraps the canvas in an error boundary. Either way the fallback is `FlatMap.jsx`, a plain grid with the same level colours and click to inspect.
 
 7. **Why use `SectionErrorBoundary` around individual sections like the 3D canvas and chart?**  
    Isolating heavy third-party renderers (`three` and `recharts`) ensures that an unexpected runtime error in one visualization cannot blank out the rest of the control room or action buttons.
@@ -56,4 +56,4 @@
    All 4 `DistrictCard`s remain standard semantic HTML `<article>`s with visible focus rings, `aria-pressed` states, `aria-label`s, and `Ctrl+K` / `1–4` / `B` / `T` / `P` / `Esc` keyboard shortcuts.
 
 10. **How did you test reliability without modifying `server/`?**  
-    We wrote `client/tests/citypulse.test.mjs` using Node's built-in `node:test` runner to import `server/index.js` read-only and verify real action/event behavior alongside level/advisor logic, plus end-to-end browser tests at `1440`, `768`, and `390` widths.
+    We wrote `client/tests/citypulse.test.mjs` using Node's built-in `node:test` runner to import `server/index.js` read-only and verify real action/event behavior alongside level/advisor logic, and checked the layouts in headless Chromium at desktop, tablet and phone widths.

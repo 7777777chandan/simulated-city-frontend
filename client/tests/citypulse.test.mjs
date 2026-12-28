@@ -8,8 +8,9 @@ import {
   fetchHistory,
   postDistrictAction,
 } from "../src/api/cityApi.js";
-import { getFlatMask, getTerrainHeight, isFoliageClear } from "../src/components/city3d/noise.js";
-import { createWaterShaderMaterial, sampleGerstnerSurface } from "../src/components/city3d/waterSystem.js";
+import { getFlatMask, getIslandHeight, getTerrainHeight, isFoliageClear } from "../src/city/noise.js";
+import { sampleSea } from "../src/city/sea.js";
+import { DISTRICT_CENTERS, LEVEL } from "../src/city/world.js";
 import { evaluatePollingAttempt } from "../src/hooks/useCityPolling.js";
 import { mergeEventBatch } from "../src/hooks/useEventsLog.js";
 import { getCityStatusLine, getDistrictAdvice } from "../src/utils/advisor.js";
@@ -47,7 +48,7 @@ test("district extraction and server-accurate pre-action explanations", () => {
   assert.equal(extractDistrictIdFromText("Simulation reset"), null);
 
   assert.match(getActionExplanation("add_bus", true), /Traffic −20/);
-  assert.match(getActionExplanation("plant_trees", false), /400/);
+  assert.match(getActionExplanation("plant_trees", false), /Needs power/);
   assert.match(getActionExplanation("toggle_power", false), /power outage/i);
 });
 
@@ -56,7 +57,7 @@ test("advisor and plain city status line reflect real district states", () => {
     { id: "residential", name: "Residential", traffic: 30, power: 40, pollution: 20, powerOn: true, activeEvent: null },
     { id: "commercial", name: "Commercial", traffic: 35, power: 50, pollution: 30, powerOn: true, activeEvent: null },
   ];
-  assert.equal(getCityStatusLine(steady).text, "All 4 districts steady");
+  assert.equal(getCityStatusLine(steady).text, "All districts steady");
   assert.equal(getDistrictAdvice(steady[0]).label, "Steady");
 
   const stressed = [
@@ -231,24 +232,18 @@ test("layered island noise: fixed seed determinism, flat plots/roads, carved riv
   assert.ok(getTerrainHeight(0, 0) < -0.2);
 });
 
-test("water system: Gerstner wave sampling and High vs Low shader uniforms", () => {
-  const s1 = sampleGerstnerSurface(1.2, 0.1, 0);
-  const s2 = sampleGerstnerSurface(1.2, 0.1, 1.1);
-  assert.notEqual(s1.y, s2.y);
-  const normalLen = Math.hypot(s1.nx, s1.ny, s1.nz);
-  assert.ok(Math.abs(normalLen - 1) < 1e-6);
+test("sea and island: swell moves, land clears the water, the river stays wet", () => {
+  assert.notEqual(sampleSea(1.2, 0.1, 0), sampleSea(1.2, 0.1, 1.1));
 
-  const highMat = createWaterShaderMaterial({ detailLevel: "high" });
-  assert.equal(highMat.uniforms.uEnableCaustics.value, 1);
-  assert.equal(highMat.uniforms.uQuality.value, 1);
-  assert.equal(highMat.uniforms.uWaveCount.value, 4);
-  highMat.dispose();
+  // Waves never climb over the shore line of the city blocks
+  let highest = -Infinity;
+  for (let t = 0; t < 40; t += 0.5) highest = Math.max(highest, LEVEL.sea + sampleSea(3, 7, t));
+  for (const [x, z] of Object.values(DISTRICT_CENTERS).map((c) => [c[0], c[2]])) {
+    assert.ok(getIslandHeight(x, z) > highest);
+  }
 
-  const lowMat = createWaterShaderMaterial({ detailLevel: "low" });
-  assert.equal(lowMat.uniforms.uEnableCaustics.value, 0);
-  assert.equal(lowMat.uniforms.uQuality.value, 0);
-  assert.equal(lowMat.uniforms.uWaveCount.value, 2);
-  lowMat.dispose();
+  assert.ok(getIslandHeight(0, 0) < LEVEL.sea);
+  assert.ok(getIslandHeight(40, 40) < LEVEL.sea);
 });
 
 test("foliage placement: excludes roads, river, and building pads while allowing outer margins", () => {

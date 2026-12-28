@@ -1,109 +1,82 @@
 /**
- * Level colour mapping (daylight palette, dark readable text on white):
- * 0–39: Low (green)
- * 40–69: Medium (amber)
- * 70–100: High (red)
+ * Level bands from the brief: 0–39 low (green), 40–69 medium (yellow), 70–100 high (red).
+ * `key` drives CSS through data-level; `color` is for the 3D scene, which cannot read CSS.
  */
+const LEVELS = {
+  low: { key: "low", label: "Low", color: "#2fae66" },
+  medium: { key: "medium", label: "Medium", color: "#f2c230" },
+  high: { key: "high", label: "High", color: "#e5483a" },
+};
+
 export function getLevelInfo(value) {
   const n = Math.round(Number(value) || 0);
-  if (n <= 39) {
-    return {
-      label: "Low",
-      barColor: "#15803D",
-      textColor: "#166534",
-      bgColor: "#ECFDF5",
-      borderColor: "#BBF7D0",
-    };
-  }
-  if (n <= 69) {
-    return {
-      label: "Medium",
-      barColor: "#B45309",
-      textColor: "#92400E",
-      bgColor: "#FFFBEB",
-      borderColor: "#FDE68A",
-    };
-  }
-  return {
-    label: "High",
-    barColor: "#B91C1C",
-    textColor: "#991B1B",
-    bgColor: "#FEF2F2",
-    borderColor: "#FECACA",
-  };
+  if (n <= 39) return LEVELS.low;
+  if (n <= 69) return LEVELS.medium;
+  return LEVELS.high;
 }
 
-/**
- * Happiness is inverted: 70+ is good (green), 40–69 is medium (amber), 0–39 is strained (red).
- */
+/** Happiness runs the other way: a high score is good. `level` is the colour band to use. */
 export function getHappinessInfo(score) {
   const n = Math.round(Number(score) || 0);
-  if (n >= 70) {
-    return {
-      label: "Good",
-      color: "#15803D",
-      textColor: "#166534",
-    };
-  }
-  if (n >= 40) {
-    return {
-      label: "Moderate",
-      color: "#B45309",
-      textColor: "#92400E",
-    };
-  }
-  return {
-    label: "Strained",
-    color: "#B91C1C",
-    textColor: "#991B1B",
-  };
+  if (n >= 70) return { label: "Good", level: "low" };
+  if (n >= 40) return { label: "Moderate", level: "medium" };
+  return { label: "Strained", level: "high" };
+}
+
+export const EVENT_INFO = {
+  TRAFFIC_JAM: { label: "Traffic jam", action: "add_bus", fix: "Add a bus to clear it", level: "medium" },
+  POWER_OUTAGE: { label: "Power outage", action: "toggle_power", fix: "Turn the power on to clear it", level: "high" },
+};
+
+export function getEventInfo(type) {
+  return EVENT_INFO[type] || { label: "Event", action: null, fix: "", level: "medium" };
 }
 
 export function formatDuration(startedAt, now = Date.now()) {
-  const diffSec = Math.max(0, Math.floor((now - startedAt) / 1000));
-  const mins = Math.floor(diffSec / 60);
-  const secs = diffSec % 60;
-  if (mins === 0) return `${secs}s`;
-  return `${mins}m ${String(secs).padStart(2, "0")}s`;
+  const total = Math.max(0, Math.floor((now - startedAt) / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${s}` : `${m}:${s}`;
 }
 
 export function formatTime(ts) {
-  return new Date(ts).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+  return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-/**
- * Identifies a district id from an event log message or alert text.
- */
+/** Finds which district a log message is about. */
 export function extractDistrictIdFromText(text) {
   if (!text) return null;
   const lower = text.toLowerCase();
   if (lower.includes("residential")) return "residential";
   if (lower.includes("commercial")) return "commercial";
   if (lower.includes("industrial")) return "industrial";
-  if (lower.includes("green zone") || lower.includes("green")) return "green";
+  if (lower.includes("green")) return "green";
   return null;
 }
 
-/**
- * Exact action descriptions derived strictly from server/index.js (lines 146–181).
- */
+export function getActionLabel(action, powerOn) {
+  if (action === "add_bus") return "Add bus";
+  if (action === "plant_trees") return "Plant trees";
+  return powerOn ? "Power off" : "Power on";
+}
+
+/** What an action does, matching the rules in server/index.js. */
 export function getActionExplanation(action, powerOn) {
   switch (action) {
     case "add_bus":
-      return "Add bus: Traffic −20 (wears off over time). Clears an active traffic jam.";
+      return "Traffic −20, fading over time. Clears a traffic jam.";
     case "plant_trees":
       return powerOn
-        ? "Plant trees: Pollution −15 (wears off over time). Requires power."
-        : "Plant trees: Not allowed when power is off (server returns 400).";
+        ? "Pollution −15, fading over time."
+        : "Needs power. Turn the power on first.";
     case "toggle_power":
       return powerOn
-        ? "Power off: Sets power to 0; pollution drifts toward half its base level."
-        : "Power on: Restores power (climbs back over time) and clears an active power outage.";
+        ? "Cuts power to 0 and costs 10 happiness. Pollution slowly falls."
+        : "Restores power and clears a power outage.";
     default:
       return "";
   }
 }
+
+export const ACTIONS = ["add_bus", "plant_trees", "toggle_power"];
