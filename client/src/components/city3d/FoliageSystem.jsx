@@ -165,6 +165,17 @@ export function FoliageSystem({
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      pineGeom.dispose();
+      roundGeom.dispose();
+      trunkGeom.dispose();
+      bushGeom.dispose();
+      grassGeom.dispose();
+      flowerGeom.dispose();
+    };
+  }, [pineGeom, roundGeom, trunkGeom, bushGeom, grassGeom, flowerGeom]);
+
   // Spawn persistent growing trees when plant_trees succeeds
   useEffect(() => {
     if (!actionCue || actionCue.action !== "plant_trees") return;

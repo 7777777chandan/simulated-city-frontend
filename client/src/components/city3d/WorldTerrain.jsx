@@ -378,6 +378,20 @@ export function WorldTerrain({
     [isEvening, detailLevel]
   );
 
+  useEffect(() => {
+    return () => {
+      terrainGeom.dispose();
+      skirtGeom.dispose();
+      waterGeom.dispose();
+    };
+  }, [terrainGeom, skirtGeom, waterGeom]);
+
+  useEffect(() => {
+    return () => {
+      rockGeom?.dispose();
+    };
+  }, [rockGeom]);
+
   useEffect(() => () => waterMaterial.dispose(), [waterMaterial]);
 
   useFrame(({ clock }) => {

@@ -16,14 +16,11 @@
 - **Spacing & Views:** Switch between **Comfortable** and **Compact** spacing, **Daylight** and soft **Evening** lighting, **Tour** (presentation orbit mode), **Full screen**, and **Save photo** (PNG screenshot). Preferences persist in `localStorage`.
 
 ### 3D Miniature City (`three` + `@react-three/fiber` + `@react-three/drei`)
-- **World:** Raised island base with visible soil cutaway edges, carved winding teal river, 3 bridges, main road loop, lane markings, zebra crosswalks, pavements, traffic lights, and street lamps.
-- **4 Hand-Crafted Districts:**
-  - **Residential:** Varied houses with terracotta/coral/mustard/slate roofs, chimneys, doors, gardens, apartment blocks, school, playground, fences, and parked bikes.
-  - **Commercial:** Stepped towers with window grids, rooftop units, shops with awnings/signs, market stalls, cafés with umbrellas, and a clock tower.
-  - **Industrial:** Sawtooth factories, striped chimneys with animated smoke, storage tanks, pipes, rotating crane, containers, warehouse, truck, substation, and power lines.
-  - **Green Zone:** Mixed pine and broadleaf trees, pond with fountain, paths, benches, flower beds, gazebo, and wind turbines.
-- **Live Data & Action Animations:** Instanced cars, taxis, trucks, and pedestrians; riverboat; circling birds; drifting clouds; power-scaled windows & street lamps; pollution smoke, haze, and foliage dullness; desaturated power-off states; brief outage flicker; and server-confirmed animations for `add_bus`, `plant_trees`, and `toggle_power`.
-- **Views & Camera:** Hover or tap any 3D district for live values; switch between **Model**, **Traffic**, **Power**, and **Pollution** shading views with a green/amber/red legend; non-overlapping floating labels; 2D corner mini-map; camera fly-to from districts, alerts, or log entries; `Whole city`, `Reset view`, `Detail: High/Low` (with automatic FPS-drop step-down), lazy loading, tab-hidden pause, `prefers-reduced-motion` support, and 2D SVG fallback if WebGL fails.
+- **Colour Management, Lighting & Quality:** Explicit `sRGB` colour management with `AgX` tone mapping (chosen over `Neutral` and `ACES` for vibrant roof/water hues), `PCFSoftShadowMap` soft shadows, warm sun + sky hemisphere + cool rim lighting, **High / Medium / Low** quality modes with automatic FPS step-down, and a dev-only FPS & draw-call readout (`?devStats=1`).
+- **Seeded Layered Island:** Deterministic fixed-seed (`CITY_ISLAND_SEED = 42071`) domain-warped noise for gentle outer relief, natural riverbanks, harbour cove, grass/moss/soil colour variation, 3-layer geological cutaway edges, and merged rock outcrops while keeping all roads and building plots strictly flat.
+- **Detailed Infrastructure:** Suspension bridge with catenary cables, arched road bridge, beam bridge, elevated metro with instanced T-piers, arched station and moving 3-car train, storm drains, power plant with lathed hyperbolic cooling tower, substation with sagging catenary wires, lathed water tower, lathed water treatment plant clarifiers, pipe racks, domed storage tanks, port quay with instanced containers and rotating crane, hospital with helipad, fire station, school, solar roofs, and lathed wind turbines.
+- **Custom Water Shader & Boat Physics:** Calm miniature Gerstner waves with matching analytical normals shared between the GLSL shader and floating boats, Schlick Fresnel reflections, turquoise-to-deep-blue depth absorption, animated shallow-riverbed caustics (disabled on Low), shore/pier/weir/wake foam maps, and 48 pooled spray particles at the weir and behind the cruising boat.
+- **Instanced Foliage & Atmosphere:** Seeded instanced pine & broadleaf trees, bushes, grass tufts, and wildflowers with gentle wind sway, road/building exclusion, distance/Low-detail culling, pollution-responsive leaf dulling, visible `plant_trees` tree growth, low-resolution raymarched volumetric clouds with faint moving shadows (simple clouds on Low), and cool-blue aerial perspective distinct from local pollution haze.
 
 ### Monitoring, Advisor, Replay & Accessibility
 - **Non-overlapping 2s Polling & Telemetry:** Tracks `/api/city` response time (`ms`), per-district deltas since last reading, session low/high values, and collected trend sparklines.
@@ -36,14 +33,17 @@
 
 ## Screenshots
 
-### Desktop Control Room (`1440×900`)
-![CityPulse Desktop Control Room](docs/screenshots/desktop-dashboard.png)
+### Desktop 3D Graphics Overview (`1440×900`)
+![CityPulse Graphics Overview](docs/screenshots/atmosphere-clouds-high.png)
 
-### Tablet (`768×1024`)
-![CityPulse Tablet View](docs/screenshots/tablet-view.png)
+### Custom Water Shader & Weir Close-up
+![CityPulse Water Shader](docs/screenshots/water-weir-closeup.png)
+
+### Infrastructure Close-up (Power Plant, Substation, Port & Containers)
+![CityPulse Industrial Close-up](docs/screenshots/infra-industrial-closeup.png)
 
 ### Mobile (`390×844`, City First + Bottom Nav)
-![CityPulse Mobile View](docs/screenshots/mobile-view.png)
+![CityPulse Mobile Graphics View](docs/screenshots/graphics-mobile-390.png)
 
 ### Connection Lost State
 ![Connection Lost State](docs/screenshots/connection-lost.png)

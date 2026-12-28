@@ -168,6 +168,9 @@ export function AtmosphereSystem({
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
         uniforms: {
           uTime: { value: 0 },
         },

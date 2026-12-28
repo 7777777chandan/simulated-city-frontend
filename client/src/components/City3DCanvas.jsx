@@ -270,13 +270,15 @@ function DistrictViewOverlays({ districts = [], viewMode = "model" }) {
         return (
           <group key={d.id}>
             {viewMode !== "model" && (
-              <mesh position={[cx, 0.125, cz]} rotation={[-Math.PI / 2, 0, 0]}>
+              <mesh position={[cx, 0.135, cz]} rotation={[-Math.PI / 2, 0, 0]}>
                 <planeGeometry args={[6.45, 4.45]} />
                 <meshBasicMaterial
                   color={level.barColor}
                   transparent
                   opacity={0.34}
                   depthWrite={false}
+                  polygonOffset
+                  polygonOffsetFactor={-1}
                 />
               </mesh>
             )}
