@@ -44,6 +44,7 @@ export function mergeEventBatch(
  */
 export function useEventsLog() {
   const [events, setEvents] = useState([]);
+  const listRef = useRef([]);
   const lastTimestampRef = useRef(null);
   const seenKeysRef = useRef(new Set());
   const inFlightRef = useRef(false);
@@ -63,15 +64,11 @@ export function useEventsLog() {
       const incoming = await fetchEvents(lastTimestampRef.current, controller.signal);
       if (!mountedRef.current || !Array.isArray(incoming) || incoming.length === 0) return;
 
-      let nextMaxTs = lastTimestampRef.current ?? 0;
-      setEvents((prev) => {
-        const merged = mergeEventBatch(prev, incoming, nextMaxTs, seenKeysRef.current);
-        nextMaxTs = merged.maxTs;
-        return merged.nextEvents;
-      });
-      if (nextMaxTs > 0) {
-        lastTimestampRef.current = nextMaxTs;
-      }
+      // Merge outside the state updater: React may run updaters late or twice.
+      const merged = mergeEventBatch(listRef.current, incoming, lastTimestampRef.current ?? 0, seenKeysRef.current);
+      listRef.current = merged.nextEvents;
+      if (merged.maxTs > 0) lastTimestampRef.current = merged.maxTs;
+      setEvents(merged.nextEvents);
     } catch {
       // Ignore transient/abort errors and keep existing log
     } finally {

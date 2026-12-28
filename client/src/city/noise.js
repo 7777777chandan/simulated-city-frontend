@@ -1,4 +1,4 @@
-import { zRiver } from "./worldConstants.js";
+import { zRiver } from "./world.js";
 
 export const CITY_ISLAND_SEED = 42071;
 
@@ -179,3 +179,18 @@ export function isFoliageClear(x, z) {
   return true;
 }
 
+
+/**
+ * The full island: city plateau plus an irregular coastline that slides under the sea.
+ */
+export function getIslandHeight(x, z) {
+  const ax = Math.abs(x);
+  const az = Math.abs(z);
+  const r = Math.pow(ax ** 5 + az ** 5, 1 / 5);
+  const edge = 9.55 + 1.5 * fbm2D(x * 0.24 + 9.1, z * 0.24 + 2.7, CITY_ISLAND_SEED + 611, 3);
+  // Dredge the river so it reads as deep water rather than a ford.
+  const raw = getTerrainHeight(x, z);
+  const land = raw < -0.14 ? -0.14 + (raw + 0.14) * 2.4 : raw;
+  const fall = smoothstep(edge - 0.35, edge + 1.7, r);
+  return land + (-1.05 - land) * fall;
+}

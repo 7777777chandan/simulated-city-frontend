@@ -1,54 +1,51 @@
-# CityPulse — Living City Control Room
+# CityPulse
 
-**CityPulse** is a real-time simulated city monitoring and management control room styled as a daylight architect's miniature scale model, built with React, Vite, Tailwind CSS, Three.js (`three`, `@react-three/fiber`, `@react-three/drei`), Recharts, Lucide icons, and Sonner.
+A dashboard for watching and running a small simulated city. The city is a live 3D model, and its look comes from the readings: you can see a district in trouble before you read a number.
 
-> **Live Production (`main` branch):** [citypulse-delta-beryl.vercel.app](https://citypulse-delta-beryl.vercel.app)  
+![The city at dusk](docs/screenshots/city-dusk.jpg)
+
+> **Live Production (`main` branch):** [citypulse-live.vercel.app](https://citypulse-live.vercel.app)  
 > **Backend API (Render):** [citypulse-api-5l8g.onrender.com/api/city](https://citypulse-api-5l8g.onrender.com/api/city)  
 > *(Note: The free Render server sleeps when idle, restarts the simulated city on wake-up, and is shared by all visitors.)*
 
----
+## What the model shows
+
+| Reading | What changes in the city |
+|---|---|
+| Power | The share of windows that are lit. A district with its power off goes dark, street lamps included. |
+| Traffic | How many cars are on that district's roads and how fast they move. A traffic jam slows them to a crawl. |
+| Pollution | Smog over the district, heavier chimney smoke, and duller trees. |
+| Happiness | The sky. It is clear when the city is happy and grey when it is not. |
+
+Each action answers in the model once the server confirms it: a bus joins the road, new trees grow in, or the lights come back building by building. The district's outline and card flash at the same time.
 
 ## Features
 
-### Control Room & Responsive Layouts
-- **Desktop One-Screen Control Room (`1440×900`):** Top `SummaryStrip` (Happiness ring, averages, district quick selector), center 3D miniature city alongside a collapsible/resizable `SelectedDistrictPanel`, and collapsible `EventLog` below with a **Reset layout** button.
-- **Phone Layout (`390×844`):** 3D city shown first, swipeable bottom-sheet district inspector, and a fixed `MobileBottomNav` (`City`, `Alerts`, `History`, `Log`) with `>= 44px` touch targets.
-- **Spacing & Views:** Switch between **Comfortable** and **Compact** spacing, **Daylight** and soft **Evening** lighting, **Tour** (presentation orbit mode), **Full screen**, and **Save photo** (PNG screenshot). Preferences persist in `localStorage`.
-
-### 3D Miniature City (`three` + `@react-three/fiber` + `@react-three/drei`)
-- **Colour Management, Lighting & Quality:** Explicit `sRGB` colour management with `AgX` tone mapping (chosen over `Neutral` and `ACES` for vibrant roof/water hues), `PCFSoftShadowMap` soft shadows, warm sun + sky hemisphere + cool rim lighting, **High / Medium / Low** quality modes with automatic FPS step-down, and a dev-only FPS & draw-call readout (`?devStats=1`).
-- **Seeded Layered Island:** Deterministic fixed-seed (`CITY_ISLAND_SEED = 42071`) domain-warped noise for gentle outer relief, natural riverbanks, harbour cove, grass/moss/soil colour variation, 3-layer geological cutaway edges, and merged rock outcrops while keeping all roads and building plots strictly flat.
-- **Detailed Infrastructure:** Suspension bridge with catenary cables, arched road bridge, beam bridge, elevated metro with instanced T-piers, arched station and moving 3-car train, storm drains, power plant with lathed hyperbolic cooling tower, substation with sagging catenary wires, lathed water tower, lathed water treatment plant clarifiers, pipe racks, domed storage tanks, port quay with instanced containers and rotating crane, hospital with helipad, fire station, school, solar roofs, and lathed wind turbines.
-- **Custom Water Shader & Boat Physics:** Calm miniature Gerstner waves with matching analytical normals shared between the GLSL shader and floating boats, Schlick Fresnel reflections, turquoise-to-deep-blue depth absorption, animated shallow-riverbed caustics (disabled on Low), shore/pier/weir/wake foam maps, and 48 pooled spray particles at the weir and behind the cruising boat.
-- **Instanced Foliage & Atmosphere:** Seeded instanced pine & broadleaf trees, bushes, grass tufts, and wildflowers with gentle wind sway, road/building exclusion, distance/Low-detail culling, pollution-responsive leaf dulling, visible `plant_trees` tree growth, low-resolution raymarched volumetric clouds with faint moving shadows (simple clouds on Low), and cool-blue aerial perspective distinct from local pollution haze.
-
-### Monitoring, Advisor, Replay & Accessibility
-- **Non-overlapping 2s Polling & Telemetry:** Tracks `/api/city` response time (`ms`), per-district deltas since last reading, session low/high values, and collected trend sparklines.
-- **Level Bars & Pre-Action Explanations:** Every metric bar shows threshold marks at `40` and `70` with `Low` (`0–39`), `Medium` (`40–69`), and `High` (`70–100`) labels. Hovering, focusing, or inspecting an action explains its exact `server/index.js` effect before you click.
-- **Advisor, Alerts, Compare & Challenge:** Rule-based Advisor suggestions (manual only), longest-first Active Alerts with jump button, side-by-side District Compare table, and optional 2-minute **Mayor Challenge**.
-- **History & Past Replay:** Lazy-loaded Recharts chart with time range (`All`, `Last 60s`, `Last 30s`), series toggles, and a **History replay slider** clearly labelled **Past** with **Back to live** (actions disabled during replay).
-- **Event Log & Quick Tools:** Searchable, type/district-filterable log with **CSV export**, **`Ctrl+K` Command Search**, **Notification Drawer**, optional gentle Web Audio sounds (off by default), skippable first-visit guide, and keyboard shortcuts (`1–4`, `B`, `T`, `P`, `R`, `Ctrl+K`, `Esc`).
-
----
+- **City view.** Four districts on an island, with a card for each. `/api/city` is polled every 2 seconds without overlapping requests. Click a district in the model, its card or press `1` to `4` to fly to it and open its detail panel.
+- **Levels.** 0 to 39 is low (green), 40 to 69 is medium (yellow), 70 to 100 is high (red). Meters are notched at 40 and 70 and always say the level in words. The Traffic, Power and Pollution views colour the whole model by level.
+- **Events.** An active event marks the card, the street sign and the ground outline, and raises an alert with a timer counted from `startedAt` and a button that fixes it.
+- **Event log.** Newest first, styled by type, with search, filters and CSV export.
+- **History.** A line chart of happiness, traffic, power and pollution, with a slider for looking back at past readings.
+- **Requests.** Loading state on first load, buttons disabled while an action is in flight, and the server's own success and error messages.
+- **Connection lost.** After two failed polls in a row a banner appears, the model loses its colour, the last known data stays up, and polling carries on until the server answers.
+- **Also here.** Filter and sort, a compare table with a suggested next step, a two minute mayor challenge, day and dusk, a camera tour, full screen, photo export, a command search (`Ctrl+K`) and optional sounds.
+- **Small screens and access.** Tablet and phone layouts, keyboard shortcuts, reduced motion support, and a flat map when WebGL is not available. High, medium and low detail, stepping down on its own if the frame rate drops.
 
 ## Screenshots
 
-### Desktop 3D Graphics Overview (`1440×900`)
-![CityPulse Graphics Overview](docs/screenshots/atmosphere-clouds-high.png)
+| Day | A district without power |
+|---|---|
+| ![Day view](docs/screenshots/city-day.jpg) | ![Power off](docs/screenshots/power-off.jpg) |
 
-### Custom Water Shader & Weir Close-up
-![CityPulse Water Shader](docs/screenshots/water-weir-closeup.png)
+| District detail | Connection lost |
+|---|---|
+| ![District detail](docs/screenshots/district-detail.jpg) | ![Connection lost](docs/screenshots/connection-lost.jpg) |
 
-### Infrastructure Close-up (Power Plant, Substation, Port & Containers)
-![CityPulse Industrial Close-up](docs/screenshots/infra-industrial-closeup.png)
+<img src="docs/screenshots/phone.jpg" alt="Phone layout: the city, and a district's detail sheet" width="520" />
 
-### Mobile (`390×844`, City First + Bottom Nav)
-![CityPulse Mobile Graphics View](docs/screenshots/graphics-mobile-390.png)
+## Built with
 
-### Connection Lost State
-![Connection Lost State](docs/screenshots/connection-lost.png)
-
----
+React 19, Vite, Three.js (`@react-three/fiber`, `@react-three/drei`), Recharts, Sonner, Lucide icons and the Overpass typeface. Styles are plain CSS in `client/src/index.css`. Every shape in the city is generated in code, with no model or texture files.
 
 ## Setup From a Fresh Clone
 

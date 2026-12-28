@@ -1,120 +1,68 @@
-import { Search, X } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
+import { useDialog } from "../hooks/useMotion";
+import { ACTIONS, getActionLabel } from "../utils/levels";
 
-function CommandPaletteInner({
-  onClose,
-  districts = [],
-  onSelectDistrict,
-  onAction,
-  onSetViewMode,
-  actionsDisabled = false,
-}) {
+export function CommandPalette({ districts, onClose, onSelect, onAction, onViewMode, actionsDisabled }) {
   const [query, setQuery] = useState("");
-  const inputRef = useRef(null);
-
-  useEffect(() => {
-    const timer = setTimeout(() => inputRef.current?.focus(), 20);
-    const onKey = (e) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [onClose]);
+  const [cursor, setCursor] = useState(0);
+  const ref = useDialog(onClose);
 
   const commands = useMemo(() => {
-    const list = [
-      { id: "view-whole", label: "Camera: Whole city", run: () => onSelectDistrict(null) },
-      { id: "view-model", label: "View: Model", run: () => onSetViewMode("model") },
-      { id: "view-traffic", label: "View: Traffic shading", run: () => onSetViewMode("traffic") },
-      { id: "view-power", label: "View: Power shading", run: () => onSetViewMode("power") },
-      { id: "view-pollution", label: "View: Pollution shading", run: () => onSetViewMode("pollution") },
-    ];
-
+    const list = [{ id: "city", label: "Show the whole city", run: () => onSelect(null) }];
+    for (const d of districts) list.push({ id: `go-${d.id}`, label: `Go to ${d.name}`, run: () => onSelect(d.id) });
     for (const d of districts) {
-      list.push({
-        id: `jump-${d.id}`,
-        label: `Focus district: ${d.name}`,
-        run: () => onSelectDistrict(d.id),
-      });
-      list.push({
-        id: `bus-${d.id}`,
-        label: `Action: Add bus in ${d.name}`,
-        disabled: actionsDisabled,
-        run: () => onAction(d.id, "add_bus"),
-      });
-      list.push({
-        id: `trees-${d.id}`,
-        label: `Action: Plant trees in ${d.name}`,
-        disabled: actionsDisabled || !d.powerOn,
-        run: () => onAction(d.id, "plant_trees"),
-      });
-      list.push({
-        id: `power-${d.id}`,
-        label: `Action: ${d.powerOn ? "Power off" : "Power on"} in ${d.name}`,
-        disabled: actionsDisabled,
-        run: () => onAction(d.id, "toggle_power"),
-      });
+      for (const a of ACTIONS) {
+        list.push({
+          id: `${a}-${d.id}`,
+          label: `${getActionLabel(a, d.powerOn)} in ${d.name}`,
+          disabled: actionsDisabled || (a === "plant_trees" && !d.powerOn),
+          run: () => onAction(d.id, a),
+        });
+      }
     }
+    for (const [mode, label] of [["model", "the city"], ["traffic", "traffic levels"], ["power", "power levels"], ["pollution", "pollution levels"]]) {
+      list.push({ id: `view-${mode}`, label: `Map shows ${label}`, run: () => onViewMode(mode) });
+    }
+    const words = query.trim().toLowerCase().split(/\s+/);
+    return list.filter((c) => words.every((w) => c.label.toLowerCase().includes(w)));
+  }, [districts, query, onSelect, onAction, onViewMode, actionsDisabled]);
 
-    const q = query.trim().toLowerCase();
-    if (!q) return list;
-    return list.filter((c) => c.label.toLowerCase().includes(q));
-  }, [districts, query, onSelectDistrict, onAction, onSetViewMode, actionsDisabled]);
+  const at = Math.min(cursor, Math.max(0, commands.length - 1));
+  const run = (c) => {
+    if (!c || c.disabled) return;
+    c.run();
+    onClose();
+  };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Command search"
-      className="fixed inset-0 z-30 flex items-start justify-center pt-16 p-4 bg-[#0F172A]/40"
-      onClick={onClose}
-    >
-      <div
-        className="panel w-full max-w-md p-4 space-y-3 shadow-lg"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center gap-2 border-b border-[#E2E8F0] pb-2">
-          <Search className="w-4 h-4 text-[#475569] shrink-0" />
-          <input
-            ref={inputRef}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to district, switch view, or run action..."
-            aria-label="Command search input"
-            className="flex-1 text-sm text-[#0F172A] bg-transparent focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close command search"
-            className="control-radius p-1 text-[#475569] hover:text-[#0F172A] cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
+    <div className="scrim scrim-top" onClick={onClose}>
+      <div className="dialog palette" role="dialog" aria-modal="true" aria-label="Commands" ref={ref} tabIndex={-1} onClick={(e) => e.stopPropagation()}>
+        <input
+          data-autofocus
+          type="search"
+          value={query}
+          placeholder="Go to a district or run an action"
+          aria-label="Search commands"
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setCursor(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              const next = at + (e.key === "ArrowDown" ? 1 : -1);
+              setCursor((next + commands.length) % Math.max(1, commands.length));
+            } else if (e.key === "Enter") run(commands[at]);
+          }}
+        />
         {commands.length === 0 ? (
-          <div className="py-6 text-center text-xs text-[#475569]">
-            No matching districts or actions for "{query}".
-          </div>
+          <p className="empty">No command matches “{query}”.</p>
         ) : (
-          <ul className="max-h-64 overflow-y-auto divide-y divide-[#E2E8F0]">
-            {commands.map((cmd) => (
-              <li key={cmd.id}>
-                <button
-                  type="button"
-                  disabled={cmd.disabled}
-                  onClick={() => {
-                    cmd.run();
-                    onClose();
-                  }}
-                  className="w-full text-left px-2.5 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] disabled:text-[#94A3B8] disabled:cursor-not-allowed cursor-pointer"
-                >
-                  {cmd.label}
+          <ul>
+            {commands.map((c, i) => (
+              <li key={c.id}>
+                <button type="button" disabled={c.disabled} data-active={i === at || undefined} ref={i === at ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined} onPointerMove={() => setCursor(i)} onClick={() => run(c)}>
+                  {c.label}
                 </button>
               </li>
             ))}
@@ -123,9 +71,4 @@ function CommandPaletteInner({
       </div>
     </div>
   );
-}
-
-export function CommandPalette({ open, ...props }) {
-  if (!open) return null;
-  return <CommandPaletteInner {...props} />;
 }
