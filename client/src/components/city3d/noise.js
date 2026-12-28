@@ -144,3 +144,38 @@ export function getTerrainHeight(x, z) {
   const outerRelief = Math.max(0, warp - 0.36) * 0.58;
   return 0.06 + (1 - flatMask) * outerRelief;
 }
+
+/**
+ * Checks whether (x, z) is safely clear of river, roads, bridges, and building footprints.
+ */
+export function isFoliageClear(x, z) {
+  if (Math.abs(x) > 9.15 || Math.abs(z) > 9.15) return false;
+  if (getTerrainHeight(x, z) < 0.04) return false;
+  if (Math.abs(z - zRiver(x)) < 1.15) return false;
+
+  // Exclude all road & pavement corridors
+  if (Math.abs(x + 7.8) < 0.95 || Math.abs(x) < 0.95 || Math.abs(x - 7.8) < 0.95) return false;
+  if (
+    Math.abs(z + 7.8) < 0.95 ||
+    Math.abs(z + 2.05) < 1.05 ||
+    Math.abs(z - 2.05) < 0.95 ||
+    Math.abs(z - 7.8) < 0.95
+  ) {
+    return false;
+  }
+
+  // Exclude core dense building pads (while allowing outer island rims & park/lawn edges)
+  const inDistrictCore =
+    Math.abs(Math.abs(x) - 3.9) < 2.85 && Math.abs(Math.abs(z) - 4.9) < 1.95;
+  if (inDistrictCore) {
+    const isGreen = x > 0.8 && z > 2.4;
+    if (!isGreen) return false;
+    if (Math.hypot(x - 5.05, z - 5.8) < 1.35) return false;
+    if (Math.hypot(x - 1.75, z - 3.62) < 1.25) return false;
+    if (Math.hypot(x - 2.7, z - 4.35) < 0.85) return false;
+    if (Math.abs(z - 4.9) < 0.35 || Math.abs(x - 3.9) < 0.35) return false;
+  }
+
+  return true;
+}
+

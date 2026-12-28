@@ -6,6 +6,7 @@ import { getLevelInfo } from "../utils/levels";
 import { CityLife } from "./city3d/CityLife";
 import { CommercialDistrict } from "./city3d/CommercialDistrict";
 import { ElevatedMetro } from "./city3d/ElevatedMetro";
+import { FoliageSystem } from "./city3d/FoliageSystem";
 import { GreenDistrict } from "./city3d/GreenDistrict";
 import { IndustrialDistrict } from "./city3d/IndustrialDistrict";
 import { PALETTE } from "./city3d/palette";
@@ -473,6 +474,12 @@ export default function City3DCanvas({
         reducedMotion={reducedMotion}
         detailLevel={effectiveDetail}
         boatStateRef={boatStateRef}
+      />
+      <FoliageSystem
+        districts={districts}
+        actionCue={actionCue}
+        reducedMotion={reducedMotion}
+        detailLevel={effectiveDetail}
       />
 
       <group

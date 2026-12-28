@@ -8,7 +8,7 @@ import {
   fetchHistory,
   postDistrictAction,
 } from "../src/api/cityApi.js";
-import { getFlatMask, getTerrainHeight } from "../src/components/city3d/noise.js";
+import { getFlatMask, getTerrainHeight, isFoliageClear } from "../src/components/city3d/noise.js";
 import { createWaterShaderMaterial, sampleGerstnerSurface } from "../src/components/city3d/waterSystem.js";
 import { evaluatePollingAttempt } from "../src/hooks/useCityPolling.js";
 import { mergeEventBatch } from "../src/hooks/useEventsLog.js";
@@ -250,6 +250,21 @@ test("water system: Gerstner wave sampling and High vs Low shader uniforms", () 
   assert.equal(lowMat.uniforms.uWaveCount.value, 2);
   lowMat.dispose();
 });
+
+test("foliage placement: excludes roads, river, and building pads while allowing outer margins", () => {
+  // Roads and river must be excluded
+  assert.equal(isFoliageClear(0, 0), false);
+  assert.equal(isFoliageClear(0, -7.8), false);
+  assert.equal(isFoliageClear(7.8, 7.8), false);
+  // Building pads in Residential/Commercial/Industrial must be excluded
+  assert.equal(isFoliageClear(-3.9, -4.9), false);
+  assert.equal(isFoliageClear(3.9, -4.9), false);
+  assert.equal(isFoliageClear(-3.9, 4.9), false);
+  // Outer grassy island rim is clear for foliage
+  assert.equal(isFoliageClear(-8.9, -8.9), true);
+  assert.equal(isFoliageClear(8.9, 8.9), true);
+});
+
 
 
 
