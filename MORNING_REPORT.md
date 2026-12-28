@@ -37,7 +37,7 @@ All overnight upgrades were built and verified on the **`overnight`** branch (br
 | Chaos mode (`npm run start:chaos`) | **PASS** | Verified live in Playwright across 8 poll cycles (captured HTTP 500 chaos fault with `0` page errors and `0` connection-lost banner flickers) |
 | `prefers-reduced-motion: reduce` | **PASS** | Verified in headless Chrome with `--force-prefers-reduced-motion` |
 | WebGL-disabled 2D SVG fallback (`--disable-gpu`) | **PASS (DOM verified)** | Verified `City scale model` rendered cleanly without WebGL |
-| Vercel branch preview URL | **PASS** | `https://citypulse-git-overnight-abc-s.vercel.app` is live and `READY` (production `main` stays untouched at `https://citypulse-delta-beryl.vercel.app`) |
+| Vercel branch preview URL | **Built (`READY`, SSO-protected)** | `https://citypulse-git-overnight-abc-s.vercel.app` redirects unauthenticated visitors to Vercel SSO login (Vercel Deployment Protection); production `main` stays untouched at `https://citypulse-delta-beryl.vercel.app` |
 
 ---
 
