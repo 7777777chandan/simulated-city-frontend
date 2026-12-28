@@ -8,6 +8,7 @@ import {
   fetchHistory,
   postDistrictAction,
 } from "../src/api/cityApi.js";
+import { getFlatMask, getTerrainHeight } from "../src/components/city3d/noise.js";
 import { evaluatePollingAttempt } from "../src/hooks/useCityPolling.js";
 import { mergeEventBatch } from "../src/hooks/useEventsLog.js";
 import { getCityStatusLine, getDistrictAdvice } from "../src/utils/advisor.js";
@@ -203,4 +204,30 @@ test("event log batch merging: newest-first ordering and duplicate suppression o
   assert.equal(step2.nextEvents.length, 3);
   assert.equal(step2.nextEvents[0].type, "RESOLVED");
 });
+
+test("layered island noise: fixed seed determinism, flat plots/roads, carved river", () => {
+  // Deterministic across repeated evaluations
+  assert.equal(getTerrainHeight(-9.1, -9.1), getTerrainHeight(-9.1, -9.1));
+  assert.equal(getTerrainHeight(4.5, 0.2), getTerrainHeight(4.5, 0.2));
+
+  // Building plots and road corridors remain strictly flat at y = 0.06
+  const flatPoints = [
+    [-3.9, -4.9],
+    [3.9, -4.9],
+    [-3.9, 4.9],
+    [3.9, 4.9],
+    [0, -7.8],
+    [7.8, 7.8],
+    [-7.8, -2.05],
+    [0, 2.05],
+  ];
+  for (const [x, z] of flatPoints) {
+    assert.equal(getFlatMask(x, z), 1);
+    assert.equal(getTerrainHeight(x, z), 0.06);
+  }
+
+  // Riverbed is carved below water level
+  assert.ok(getTerrainHeight(0, 0) < -0.2);
+});
+
 

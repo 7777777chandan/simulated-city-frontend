@@ -12,6 +12,49 @@ import { ResidentialDistrict } from "./city3d/ResidentialDistrict";
 import { WorldTerrain } from "./city3d/WorldTerrain";
 import { DISTRICT_CENTERS } from "./city3d/worldConstants";
 
+THREE.ColorManagement.enabled = true;
+
+const TONE_MAP_MODES = {
+  neutral: THREE.NeutralToneMapping,
+  agx: THREE.AgXToneMapping,
+  aces: THREE.ACESFilmicToneMapping,
+};
+
+function resolveToneMappingKey() {
+  if (typeof window !== "undefined") {
+    const param = new URLSearchParams(window.location.search).get("toneMapping")?.toLowerCase();
+    if (param && TONE_MAP_MODES[param]) return param;
+  }
+  return "agx";
+}
+
+function DevStatsReporter({ enabled, qualityLabel, toneMappingKey, onStats }) {
+  const { gl } = useThree();
+  const accRef = useRef({ frames: 0, elapsed: 0 });
+
+  useFrame((_, delta) => {
+    if (!enabled || !onStats) return;
+    const acc = accRef.current;
+    acc.frames += 1;
+    acc.elapsed += Math.min(delta, 0.25);
+    if (acc.elapsed >= 0.5) {
+      const fps = Math.round(acc.frames / acc.elapsed);
+      onStats({
+        fps,
+        calls: gl.info.render.calls,
+        triangles: gl.info.render.triangles,
+        geometries: gl.info.memory.geometries,
+        quality: qualityLabel,
+        toneMapping: toneMappingKey,
+      });
+      acc.frames = 0;
+      acc.elapsed = 0;
+    }
+  });
+
+  return null;
+}
+
 const OVERVIEW_CAM = new THREE.Vector3(12.5, 15.0, 17.8);
 const OVERVIEW_TARGET = new THREE.Vector3(0, 0, 0);
 
@@ -157,23 +200,22 @@ function LabelProjector({ getLabelEl }) {
   return null;
 }
 
-function PerformanceMonitor({ detailMode, onAutoLow }) {
+function PerformanceMonitor({ detailMode, effectiveDetail, onAutoStepDown }) {
   const samplesRef = useRef({
     frames: 0,
     elapsed: 0,
     lowStreak: 0,
     warmedUp: false,
-    triggered: false,
   });
 
   useFrame((_, delta) => {
-    if (detailMode !== "auto" || samplesRef.current.triggered) return;
+    if (detailMode !== "auto" || effectiveDetail === "low") return;
     const s = samplesRef.current;
     s.frames += 1;
     s.elapsed += Math.min(delta, 0.25);
 
     if (!s.warmedUp) {
-      if (s.elapsed >= 3.0) {
+      if (s.elapsed >= 2.5) {
         s.warmedUp = true;
         s.frames = 0;
         s.elapsed = 0;
@@ -183,11 +225,12 @@ function PerformanceMonitor({ detailMode, onAutoLow }) {
 
     if (s.elapsed >= 2.5) {
       const fps = s.frames / s.elapsed;
-      if (fps < 25) {
+      const threshold = effectiveDetail === "high" ? 32 : 22;
+      if (fps < threshold) {
         s.lowStreak += 1;
         if (s.lowStreak >= 2) {
-          s.triggered = true;
-          onAutoLow();
+          s.lowStreak = 0;
+          onAutoStepDown?.(effectiveDetail === "high" ? "medium" : "low");
         }
       } else {
         s.lowStreak = 0;
@@ -267,8 +310,11 @@ export default function City3DCanvas({
   isPresentation = false,
   detailMode = "auto",
   effectiveDetail = "high",
-  onAutoLow,
+  onAutoStepDown,
+  showDevStats = false,
+  onDevStats,
 }) {
+  const [toneMappingKey] = useState(resolveToneMappingKey);
   const controlsRef = useRef(null);
   const districtsRef = useRef(districts);
   useEffect(() => {
@@ -313,38 +359,70 @@ export default function City3DCanvas({
       ? districts.reduce((s, d) => s + (d.powerOn ? d.power : 0), 0) / (districts.length * 100)
       : 0.6;
 
+  const shadowMapSize = effectiveDetail === "high" ? [2048, 2048] : [1024, 1024];
+
   return (
     <Canvas
-      shadows={effectiveDetail === "high" ? "percentage" : false}
-      dpr={effectiveDetail === "low" ? [1, 1.25] : [1, 2]}
-      gl={{ preserveDrawingBuffer: true }}
+      shadows={effectiveDetail === "low" ? false : "soft"}
+      dpr={effectiveDetail === "low" ? [1, 1.15] : effectiveDetail === "medium" ? [1, 1.5] : [1, 2]}
+      gl={{
+        preserveDrawingBuffer: true,
+        antialias: effectiveDetail !== "low",
+        powerPreference: "high-performance",
+        toneMapping: TONE_MAP_MODES[toneMappingKey],
+        toneMappingExposure: isEvening ? 0.92 : 1.04,
+      }}
       frameloop={isTabVisible ? "always" : "never"}
       camera={{ position: [12.5, 15.0, 17.8], fov: 36 }}
       style={{ width: "100%", height: "100%", touchAction: "pan-y" }}
-      onCreated={({ gl }) => onCanvasReady?.(gl.domElement)}
+      onCreated={({ gl }) => {
+        gl.outputColorSpace = THREE.SRGBColorSpace;
+        gl.toneMapping = TONE_MAP_MODES[toneMappingKey];
+        gl.shadowMap.type = THREE.PCFSoftShadowMap;
+        onCanvasReady?.(gl.domElement);
+      }}
       onPointerMissed={() => onSelectDistrict(null)}
     >
       <color attach="background" args={[isEvening ? "#B9C6D8" : PALETTE.tableBg]} />
 
+      {/* Sky dome fill + warm ground bounce */}
       <hemisphereLight
-        args={[isEvening ? "#8CA4C4" : "#D9E9F7", "#8B7D6B", isEvening ? 0.45 : 0.88]}
+        args={[isEvening ? "#8CA4C4" : "#D6EAFF", "#9E8B74", isEvening ? 0.48 : 0.85]}
       />
+      {/* Warm primary sun casting soft shadows */}
       <directionalLight
         position={[14, 20, 12]}
-        color={isEvening ? "#E2B89B" : "#FFF8EC"}
-        intensity={isEvening ? 0.62 : 1.5}
-        castShadow={effectiveDetail === "high"}
-        shadow-mapSize={[1024, 1024]}
-        shadow-bias={-0.0005}
+        color={isEvening ? "#E6B89C" : "#FFF2D6"}
+        intensity={isEvening ? 0.68 : 1.65}
+        castShadow={effectiveDetail !== "low"}
+        shadow-mapSize={shadowMapSize}
+        shadow-bias={-0.0003}
+        shadow-normalBias={0.02}
         shadow-camera-near={2}
         shadow-camera-far={50}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={12}
-        shadow-camera-bottom={-12}
+        shadow-camera-left={-12.5}
+        shadow-camera-right={12.5}
+        shadow-camera-top={12.5}
+        shadow-camera-bottom={-12.5}
+      />
+      {/* Subtle cool sky rim fill on shaded faces (no shadow) */}
+      <directionalLight
+        position={[-12, 10, -10]}
+        color={isEvening ? "#7B93B8" : "#CFE4FF"}
+        intensity={isEvening ? 0.2 : 0.32}
       />
 
-      <PerformanceMonitor detailMode={detailMode} onAutoLow={onAutoLow} />
+      <PerformanceMonitor
+        detailMode={detailMode}
+        effectiveDetail={effectiveDetail}
+        onAutoStepDown={onAutoStepDown}
+      />
+      <DevStatsReporter
+        enabled={showDevStats}
+        qualityLabel={effectiveDetail}
+        toneMappingKey={toneMappingKey}
+        onStats={onDevStats}
+      />
       <LabelProjector getLabelEl={getLabelEl} />
 
       <CameraRig
@@ -365,7 +443,7 @@ export default function City3DCanvas({
         maxPolarAngle={Math.PI / 2.25}
       />
 
-      <WorldTerrain powerShare={avgPower} />
+      <WorldTerrain powerShare={avgPower} detailLevel={effectiveDetail} />
 
       <CityLife
         districtsRef={districtsRef}

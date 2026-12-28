@@ -96,7 +96,7 @@ export function CityLife({
         ? districts.reduce((s, d) => s + d.traffic, 0) / districts.length
         : 30;
     const anyJam = districts.some((d) => d.activeEvent?.type === "TRAFFIC_JAM");
-    const detailScale = detailLevel === "low" ? 0.5 : 1;
+    const detailScale = detailLevel === "low" ? 0.5 : detailLevel === "medium" ? 0.75 : 1;
 
     // Periodic traffic light pause around central crossings
     const lightCycle = clock.elapsedTime % 10;

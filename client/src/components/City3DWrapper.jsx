@@ -69,15 +69,33 @@ export function City3DWrapper({
   onResetView,
 }) {
   const [webglReady] = useState(() => checkWebGLSupport());
-  const [autoLowTriggered, setAutoLowTriggered] = useState(false);
+  const [autoFallbackTier, setAutoFallbackTier] = useState(null);
+  const [devStats, setDevStats] = useState(null);
   const [hoveredDistrictId, setHoveredDistrictId] = useState(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const labelRefs = useRef({});
   const canvasDomRef = useRef(null);
   const sectionRef = useRef(null);
 
+  const showDevStats =
+    import.meta.env.DEV ||
+    (typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("devStats") === "1");
+
   const effectiveDetail =
-    detailMode === "low" || (detailMode === "auto" && autoLowTriggered) ? "low" : "high";
+    detailMode === "high" || detailMode === "medium" || detailMode === "low"
+      ? detailMode
+      : autoFallbackTier || "high";
+
+  const qualityLabel =
+    effectiveDetail === "high" ? "High" : effectiveDetail === "medium" ? "Medium" : "Low";
+
+  const handleCycleQuality = useCallback(() => {
+    setAutoFallbackTier(null);
+    const next =
+      effectiveDetail === "high" ? "medium" : effectiveDetail === "medium" ? "low" : "high";
+    onDetailModeChange?.(next);
+  }, [effectiveDetail, onDetailModeChange]);
 
   const getLabelEl = useCallback((id) => labelRefs.current[id], []);
 
@@ -176,11 +194,11 @@ export function City3DWrapper({
 
               <button
                 type="button"
-                onClick={() => onDetailModeChange?.(effectiveDetail === "high" ? "low" : "high")}
-                title="Switch 3D shadows and ambient life detail"
+                onClick={handleCycleQuality}
+                title="Cycle 3D quality mode (High, Medium, Low)"
                 className="control-radius min-h-[36px] sm:min-h-0 px-2.5 py-1.5 text-xs font-semibold bg-white text-[#334155] border border-[#CBD5E1] hover:bg-[#EFF6FF] hover:text-[#1D4ED8] cursor-pointer"
               >
-                Detail: {effectiveDetail === "high" ? "High" : "Low"}
+                Quality: {qualityLabel}
               </button>
 
               <button
@@ -315,10 +333,24 @@ export function City3DWrapper({
               isPresentation={isPresentation}
               detailMode={detailMode}
               effectiveDetail={effectiveDetail}
-              onAutoLow={() => setAutoLowTriggered(true)}
+              onAutoStepDown={(nextTier) => setAutoFallbackTier(nextTier)}
+              showDevStats={showDevStats}
+              onDevStats={setDevStats}
             />
           </Suspense>
         </WebGLErrorBoundary>
+
+        {/* Developer-only FPS and draw call readout */}
+        {showDevStats && devStats && (
+          <div
+            data-testid="dev-stats-readout"
+            className="pointer-events-none absolute top-2.5 left-2.5 z-20 px-2 py-1 rounded bg-[#0F172A]/85 text-white text-[11px] font-medium tabular-nums"
+          >
+            DEV: {devStats.fps} fps · {devStats.calls} calls ·{" "}
+            {(devStats.triangles / 1000).toFixed(1)}k tris · {devStats.toneMapping} ·{" "}
+            {devStats.quality}
+          </div>
+        )}
 
         {/* Non-overlapping Projected District Labels */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden z-10">

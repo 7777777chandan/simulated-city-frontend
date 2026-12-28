@@ -1,24 +1,22 @@
 import { useMemo } from "react";
 import * as THREE from "three";
 import { makeBox, makeCylinder, mergeStaticGeometries } from "./geometryHelpers";
+import {
+  CITY_ISLAND_SEED,
+  domainWarpFbm,
+  fbm2D,
+  getFlatMask,
+  getRiverHalfWidth,
+  getTerrainHeight,
+  mulberry32,
+  smoothstep,
+} from "./noise";
 import { PALETTE, SHARED_MATS } from "./palette";
 import { zRiver } from "./worldConstants";
 
 const ISLAND_HALF = 9.5;
 
-function getTerrainHeight(x, z) {
-  const dist = Math.abs(z - zRiver(x));
-  if (dist <= 0.72) return -0.34;
-  if (dist < 1.28) {
-    const t = (dist - 0.72) / (1.28 - 0.72);
-    const smooth = t * t * (3 - 2 * t);
-    return -0.34 + smooth * (0.06 - -0.34);
-  }
-  return 0.06;
-}
-
-function buildIslandTerrainGeometry() {
-  const segs = 56;
+function buildIslandTerrainGeometry(segs = 84) {
   const size = ISLAND_HALF * 2;
   const geom = new THREE.PlaneGeometry(size, size, segs, segs);
   geom.rotateX(-Math.PI / 2);
@@ -27,9 +25,12 @@ function buildIslandTerrainGeometry() {
   const colors = new Float32Array(pos.count * 3);
   const cGrass = new THREE.Color(PALETTE.grass);
   const cPark = new THREE.Color(PALETTE.grassPark);
+  const cMoss = new THREE.Color(PALETTE.grassMoss);
   const cBank = new THREE.Color(PALETTE.bankSoil);
+  const cSoilTop = new THREE.Color(PALETTE.soilTop);
   const cBed = new THREE.Color(PALETTE.riverBed);
   const tmp = new THREE.Color();
+  const patchCol = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
@@ -37,14 +38,25 @@ function buildIslandTerrainGeometry() {
     const y = getTerrainHeight(x, z);
     pos.setY(i, y);
 
+    const warp = domainWarpFbm(x, z, CITY_ISLAND_SEED + 55);
+    const soilNoise = fbm2D(x * 0.55, z * 0.55, CITY_ISLAND_SEED + 203, 2);
     const dist = Math.abs(z - zRiver(x));
-    if (dist <= 0.78) {
-      tmp.copy(cBed);
-    } else if (dist < 1.28) {
-      const t = (dist - 0.78) / 0.5;
-      tmp.lerpColors(cBank, x > 0.5 && z > 2.0 ? cPark : cGrass, t);
+    const halfW = getRiverHalfWidth(x);
+    const bankOuter = halfW + 0.65 + 0.18 * (warp - 0.5);
+
+    const isParkZone = x > 0.5 && z > 2.0;
+    patchCol.lerpColors(isParkZone ? cPark : cGrass, cMoss, smoothstep(0.35, 0.72, warp));
+    // Subtle soil warming on outer raised berms
+    const bermAmount = smoothstep(0.11, 0.34, y) * 0.35;
+    patchCol.lerp(cBank, bermAmount * soilNoise);
+
+    if (dist <= halfW * 0.92) {
+      tmp.lerpColors(cBed, cSoilTop, soilNoise * 0.28);
+    } else if (dist < bankOuter) {
+      const t = smoothstep(halfW * 0.92, bankOuter, dist);
+      tmp.lerpColors(cBank, patchCol, t);
     } else {
-      tmp.copy(x > 0.5 && z > 2.0 ? cPark : cGrass);
+      tmp.copy(patchCol);
     }
 
     colors[i * 3] = tmp.r;
@@ -58,23 +70,23 @@ function buildIslandTerrainGeometry() {
 }
 
 /**
- * Builds the 4 vertical soil cutaway edges tracing the exact terrain profile down to y = -0.72.
+ * Builds the 4 vertical 3-layer geological cutaway edges (topsoil -> subsoil -> bedrock)
+ * tracing the exact terrain profile down to y = -0.78.
  */
-function buildSoilSkirtGeometry() {
-  const segs = 56;
+function buildSoilSkirtGeometry(segs = 84) {
   const step = (ISLAND_HALF * 2) / segs;
-  const bottomY = -0.72;
-  const midY = -0.24;
+  const bottomY = -0.78;
 
   const positions = [];
   const colors = [];
   const cTop = new THREE.Color(PALETTE.soilTop);
-  const cDeep = new THREE.Color(PALETTE.soilDeep);
+  const cMid = new THREE.Color(PALETTE.soilDeep);
+  const cRock = new THREE.Color(PALETTE.bedrock);
 
-  const pushQuad = (x1, y1Top, z1, x2, y2Top, z2, yBot, colTop, colBot) => {
+  const pushQuad = (x1, y1Top, z1, x2, y2Top, z2, y1Bot, y2Bot, colTop, colBot) => {
     positions.push(
-      x1, y1Top, z1, x1, yBot, z1, x2, y2Top, z2,
-      x2, y2Top, z2, x1, yBot, z1, x2, yBot, z2
+      x1, y1Top, z1, x1, y1Bot, z1, x2, y2Top, z2,
+      x2, y2Top, z2, x1, y1Bot, z1, x2, y2Bot, z2
     );
     colors.push(
       colTop.r, colTop.g, colTop.b,
@@ -86,33 +98,56 @@ function buildSoilSkirtGeometry() {
     );
   };
 
+  const layerSplit1 = (x, z) => -0.18 + (fbm2D(x * 0.45, z * 0.45, CITY_ISLAND_SEED + 301, 2) - 0.5) * 0.09;
+  const layerSplit2 = (x, z) => -0.46 + (fbm2D(x * 0.35, z * 0.35, CITY_ISLAND_SEED + 409, 2) - 0.5) * 0.11;
+
   for (let i = 0; i < segs; i++) {
     const a = -ISLAND_HALF + i * step;
     const b = a + step;
 
-    // North edge (z = -ISLAND_HALF) facing -Z
+    // North edge (z = -ISLAND_HALF)
     const yn1 = getTerrainHeight(b, -ISLAND_HALF);
     const yn2 = getTerrainHeight(a, -ISLAND_HALF);
-    pushQuad(b, yn1, -ISLAND_HALF, a, yn2, -ISLAND_HALF, midY, cTop, cTop);
-    pushQuad(b, midY, -ISLAND_HALF, a, midY, -ISLAND_HALF, bottomY, cDeep, cDeep);
+    const n1m = Math.min(yn1 - 0.04, layerSplit1(b, -ISLAND_HALF));
+    const n2m = Math.min(yn2 - 0.04, layerSplit1(a, -ISLAND_HALF));
+    const n1r = layerSplit2(b, -ISLAND_HALF);
+    const n2r = layerSplit2(a, -ISLAND_HALF);
+    pushQuad(b, yn1, -ISLAND_HALF, a, yn2, -ISLAND_HALF, n1m, n2m, cTop, cTop);
+    pushQuad(b, n1m, -ISLAND_HALF, a, n2m, -ISLAND_HALF, n1r, n2r, cMid, cMid);
+    pushQuad(b, n1r, -ISLAND_HALF, a, n2r, -ISLAND_HALF, bottomY, bottomY, cRock, cRock);
 
-    // South edge (z = +ISLAND_HALF) facing +Z
+    // South edge (z = +ISLAND_HALF)
     const ys1 = getTerrainHeight(a, ISLAND_HALF);
     const ys2 = getTerrainHeight(b, ISLAND_HALF);
-    pushQuad(a, ys1, ISLAND_HALF, b, ys2, ISLAND_HALF, midY, cTop, cTop);
-    pushQuad(a, midY, ISLAND_HALF, b, midY, ISLAND_HALF, bottomY, cDeep, cDeep);
+    const s1m = Math.min(ys1 - 0.04, layerSplit1(a, ISLAND_HALF));
+    const s2m = Math.min(ys2 - 0.04, layerSplit1(b, ISLAND_HALF));
+    const s1r = layerSplit2(a, ISLAND_HALF);
+    const s2r = layerSplit2(b, ISLAND_HALF);
+    pushQuad(a, ys1, ISLAND_HALF, b, ys2, ISLAND_HALF, s1m, s2m, cTop, cTop);
+    pushQuad(a, s1m, ISLAND_HALF, b, s2m, ISLAND_HALF, s1r, s2r, cMid, cMid);
+    pushQuad(a, s1r, ISLAND_HALF, b, s2r, ISLAND_HALF, bottomY, bottomY, cRock, cRock);
 
-    // West edge (x = -ISLAND_HALF) facing -X
+    // West edge (x = -ISLAND_HALF)
     const yw1 = getTerrainHeight(-ISLAND_HALF, a);
     const yw2 = getTerrainHeight(-ISLAND_HALF, b);
-    pushQuad(-ISLAND_HALF, yw1, a, -ISLAND_HALF, yw2, b, midY, cTop, cTop);
-    pushQuad(-ISLAND_HALF, midY, a, -ISLAND_HALF, midY, b, bottomY, cDeep, cDeep);
+    const w1m = Math.min(yw1 - 0.04, layerSplit1(-ISLAND_HALF, a));
+    const w2m = Math.min(yw2 - 0.04, layerSplit1(-ISLAND_HALF, b));
+    const w1r = layerSplit2(-ISLAND_HALF, a);
+    const w2r = layerSplit2(-ISLAND_HALF, b);
+    pushQuad(-ISLAND_HALF, yw1, a, -ISLAND_HALF, yw2, b, w1m, w2m, cTop, cTop);
+    pushQuad(-ISLAND_HALF, w1m, a, -ISLAND_HALF, w2m, b, w1r, w2r, cMid, cMid);
+    pushQuad(-ISLAND_HALF, w1r, a, -ISLAND_HALF, w2r, b, bottomY, bottomY, cRock, cRock);
 
-    // East edge (x = +ISLAND_HALF) facing +X
+    // East edge (x = +ISLAND_HALF)
     const ye1 = getTerrainHeight(ISLAND_HALF, b);
     const ye2 = getTerrainHeight(ISLAND_HALF, a);
-    pushQuad(ISLAND_HALF, ye1, b, ISLAND_HALF, ye2, a, midY, cTop, cTop);
-    pushQuad(ISLAND_HALF, midY, b, ISLAND_HALF, midY, a, bottomY, cDeep, cDeep);
+    const e1m = Math.min(ye1 - 0.04, layerSplit1(ISLAND_HALF, b));
+    const e2m = Math.min(ye2 - 0.04, layerSplit1(ISLAND_HALF, a));
+    const e1r = layerSplit2(ISLAND_HALF, b);
+    const e2r = layerSplit2(ISLAND_HALF, a);
+    pushQuad(ISLAND_HALF, ye1, b, ISLAND_HALF, ye2, a, e1m, e2m, cTop, cTop);
+    pushQuad(ISLAND_HALF, e1m, b, ISLAND_HALF, e2m, a, e1r, e2r, cMid, cMid);
+    pushQuad(ISLAND_HALF, e1r, b, ISLAND_HALF, e2r, a, bottomY, bottomY, cRock, cRock);
   }
 
   const geom = new THREE.BufferGeometry();
@@ -120,6 +155,60 @@ function buildSoilSkirtGeometry() {
   geom.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
   geom.computeVertexNormals();
   return geom;
+}
+
+/**
+ * Deterministic faceted rock outcrops placed along outer island margins and natural riverbanks,
+ * strictly avoiding roads, bridges, and flat building plots, merged into 1 draw call.
+ */
+function buildRockEdgesGeometry() {
+  const rng = mulberry32(CITY_ISLAND_SEED + 777);
+  const rocks = [];
+
+  const addRock = (x, z, scaleX, scaleY, scaleZ) => {
+    if (getFlatMask(x, z) > 0.35) return;
+    const baseY = getTerrainHeight(x, z);
+    const g = new THREE.DodecahedronGeometry(0.24, 0);
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const vx = pos.getX(i);
+      const vy = pos.getY(i);
+      const vz = pos.getZ(i);
+      const jitter = 0.85 + 0.3 * hashRock(vx, vy, vz, i);
+      pos.setXYZ(i, vx * scaleX * jitter, vy * scaleY * jitter, vz * scaleZ * jitter);
+    }
+    g.rotateY(rng() * Math.PI * 2);
+    g.translate(x, baseY + scaleY * 0.08, z);
+    g.computeVertexNormals();
+    rocks.push(g);
+  };
+
+  // Perimeter edge rocks (4 outer margins)
+  for (let i = 0; i < 26; i++) {
+    const t = -8.9 + (i / 25) * 17.8;
+    if (rng() > 0.32) addRock(t, -9.18 + (rng() - 0.5) * 0.28, 0.9 + rng() * 0.8, 0.55 + rng() * 0.45, 0.8 + rng() * 0.6);
+    if (rng() > 0.32) addRock(t, 9.18 + (rng() - 0.5) * 0.28, 0.9 + rng() * 0.8, 0.55 + rng() * 0.45, 0.8 + rng() * 0.6);
+    if (rng() > 0.32) addRock(-9.18 + (rng() - 0.5) * 0.28, t, 0.8 + rng() * 0.6, 0.55 + rng() * 0.45, 0.9 + rng() * 0.8);
+    if (rng() > 0.32) addRock(9.18 + (rng() - 0.5) * 0.28, t, 0.8 + rng() * 0.6, 0.55 + rng() * 0.45, 0.9 + rng() * 0.8);
+  }
+
+  // Natural riverbank boulders away from the 3 bridges (x = -7.8, 0, 7.8)
+  for (let x = -8.8; x <= 8.8; x += 0.95) {
+    if (Math.abs(x + 7.8) < 1.25 || Math.abs(x) < 1.25 || Math.abs(x - 7.8) < 1.25) continue;
+    const rz = zRiver(x);
+    const hw = getRiverHalfWidth(x);
+    if (rng() > 0.42) {
+      const side = rng() > 0.5 ? 1 : -1;
+      addRock(x + (rng() - 0.5) * 0.4, rz + side * (hw + 0.16 + rng() * 0.22), 0.75 + rng() * 0.55, 0.45 + rng() * 0.35, 0.7 + rng() * 0.5);
+    }
+  }
+
+  return mergeStaticGeometries(rocks);
+}
+
+function hashRock(x, y, z, i) {
+  const s = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719 + i * 1.37) * 43758.5453;
+  return s - Math.floor(s);
 }
 
 function buildRiverWaterGeometry() {
@@ -188,9 +277,16 @@ function Bridge({ x }) {
   );
 }
 
-export function WorldTerrain({ waterMaterialRef, lampBulbsRef, powerShare = 0.75 }) {
-  const terrainGeom = useMemo(() => buildIslandTerrainGeometry(), []);
-  const skirtGeom = useMemo(() => buildSoilSkirtGeometry(), []);
+export function WorldTerrain({
+  waterMaterialRef,
+  lampBulbsRef,
+  powerShare = 0.75,
+  detailLevel = "high",
+}) {
+  const segs = detailLevel === "low" ? 56 : detailLevel === "medium" ? 72 : 84;
+  const terrainGeom = useMemo(() => buildIslandTerrainGeometry(segs), [segs]);
+  const skirtGeom = useMemo(() => buildSoilSkirtGeometry(segs), [segs]);
+  const rockGeom = useMemo(() => buildRockEdgesGeometry(), []);
   const waterGeom = useMemo(() => buildRiverWaterGeometry(), []);
 
   // Merged road asphalt, lane markings, pavements, and poles for low draw calls
@@ -308,10 +404,15 @@ export function WorldTerrain({ waterMaterialRef, lampBulbsRef, powerShare = 0.75
         <meshStandardMaterial vertexColors roughness={0.94} />
       </mesh>
 
-      {/* Carved island terrain */}
+      {/* Carved layered island terrain */}
       <mesh geometry={terrainGeom} receiveShadow>
         <meshStandardMaterial vertexColors roughness={0.88} />
       </mesh>
+
+      {/* Deterministic rock edges along perimeter and riverbanks */}
+      {rockGeom && (
+        <mesh geometry={rockGeom} material={SHARED_MATS.rockStone} castShadow receiveShadow />
+      )}
 
       {/* Winding teal river */}
       <mesh geometry={waterGeom} receiveShadow>
